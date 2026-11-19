@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <!-- Cart events of the shopper (sent by the browser through the private content section irios, with consent) -->
+    <event name="sales_quote_item_save_before">
+        <observer name="irios_media_cart_item_saved" instance="Irios\Media\Observer\CartItemSaved"/>
+    </event>
+    <event name="sales_quote_remove_item">
+        <observer name="irios_media_cart_item_removed" instance="Irios\Media\Observer\CartItemRemoved"/>
+    </event>
+    <event name="controller_action_predispatch_checkout_cart_index">
+        <observer name="irios_media_cart_viewed" instance="Irios\Media\Observer\CartViewed"/>
+    </event>
+</config>

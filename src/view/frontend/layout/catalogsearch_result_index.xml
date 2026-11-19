@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceBlock name="head.additional">
+            <block name="irios.media.anti.flicker" template="Irios_Media::anti-flicker.phtml">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Irios\Media\ViewModel\Storefront</argument>
+                    <!--
+                        What is kept hidden while the ads are being placed, so the results are not seen jumping.
+                        These are Luma's; a theme that names its results differently (Hyvä and most custom ones)
+                        overrides this argument in its own catalogsearch_result_index.xml. Empty: nothing is hidden,
+                        and the ads simply appear when they arrive.
+                    -->
+                    <argument name="results_selector" xsi:type="string">.search.results .products.wrapper, .search.results .message.notice</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
+    </body>
+</page>

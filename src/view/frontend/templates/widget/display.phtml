@@ -1,0 +1,7 @@
+<?php
+/**
+ * @var \Irios\Media\Block\Widget\Display $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+?>
+<div class="irios-display" data-tag="<?= $escaper->escapeHtmlAttr($block->tag()) ?>"<?php if ($block->pageType() !== ''): ?> data-page-type="<?= $escaper->escapeHtmlAttr($block->pageType()) ?>"<?php endif; ?>></div>

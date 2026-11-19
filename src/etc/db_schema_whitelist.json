@@ -1,0 +1,14 @@
+{
+    "irios_media_order": {
+        "column": {
+            "order_id": true,
+            "irios_uid": true,
+            "irios_consent": true,
+            "created_at": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "IRIOS_MEDIA_ORDER_ORDER_ID_SALES_ORDER_ENTITY_ID": true
+        }
+    }
+}

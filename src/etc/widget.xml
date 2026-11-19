@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<widgets xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Widget:etc/widget.xsd">
+    <widget id="irios_media_display" class="Irios\Media\Block\Widget\Display" is_email_compatible="false">
+        <label>IRIOS Media Display</label>
+        <description>An IRIOS Media Display placement (image or video), by its tag in Stores → Configuration → IRIOS Media → Display (Image and Video)</description>
+        <parameters>
+            <parameter name="tag" xsi:type="text" required="true" visible="true">
+                <label>Tag</label>
+                <description>The tag of the placement (its format, device and ad unit come from the configuration)</description>
+            </parameter>
+            <parameter name="page_type" xsi:type="select" visible="true" source_model="Irios\Media\Model\Config\Source\DisplayPageType">
+                <label>Page type</label>
+                <description>For pages the module does not classify (CMS pages…). Without it, no ads are requested there. Home, search, category, product, cart, checkout and order success pages use their own type.</description>
+            </parameter>
+        </parameters>
+    </widget>
+</widgets>

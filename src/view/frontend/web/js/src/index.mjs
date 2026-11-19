@@ -1,0 +1,56 @@
+/**
+ * IRIOS Media for Magento — the storefront JS, built from the modules in this folder into
+ * src/view/frontend/web/js/irios.js, which is what Magento serves (npm run build:js).
+ *
+ * The page carries only the store's settings and the page context (#irios-config, cached with the page); consent and
+ * the uids of the shopper come from the private content section `irios`, which is never cached. Nothing here may
+ * break the store: every step is guarded.
+ *
+ * What each module does:
+ *   config       what the page printed, and whether this copy should run at all
+ *   context      consent and uids, from the private content section
+ *   scripts      loading the IRIOS tracker and loader
+ *   session      the per-tab session id
+ *   events       the events of the page and of the cart
+ *   sensitive    sensitive categories: no events of their pages, ads there without identifiers
+ *   consent      noticing when consent is given or withdrawn
+ *   search-ads   Sponsored Products in the results
+ *   ad-info      the "About this ad" dialog (DSA, art. 26)
+ *   live-search  Sponsored Products in the theme's dropdown
+ *   display      image and video placements
+ *   push         notification subscription
+ */
+import { cfg, readyCallbacks, setApi, shouldRun, state } from './config.mjs';
+import { refresh, safe } from './context.mjs';
+import { setConsent } from './consent.mjs';
+import { track } from './events.mjs';
+import { loadLoader } from './scripts.mjs';
+import { adUser, sessionId } from './session.mjs';
+import { renderSearchAds } from './search-ads.mjs';
+import { scanLiveSearch } from './live-search.mjs';
+import { renderDisplay } from './display.mjs';
+import './push.mjs';
+
+if ( shouldRun() ) {
+	window.IriosMagento = {
+		setConsent: setConsent,
+		/** Sends a custom event ({id, value} or {id, products}); only with consent */
+		track: track,
+		/** Runs fn(state) once consent and uids are known */
+		onReady: function ( fn ) {
+			if ( state.ready ) {
+				safe( fn );
+			} else {
+				readyCallbacks.push( fn );
+			}
+		},
+		// Used by the other parts of this file (events, ads, display, push) and by the tests
+		_internal: {
+			cfg: cfg, state: state, adUser: adUser, loadLoader: loadLoader, sessionId: sessionId, refresh: refresh,
+			renderSearchAds: renderSearchAds, scanLiveSearch: scanLiveSearch, renderDisplay: renderDisplay,
+		}
+	};
+	setApi( window.IriosMagento );
+
+	refresh();
+}

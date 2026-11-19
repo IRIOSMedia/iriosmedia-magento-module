@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <irios_media>
+            <general>
+                <enabled>0</enabled>
+                <consent_mode>cookie_restriction</consent_mode>
+                <!-- New version notice (bin/magento config:set irios_media/general/check_updates 0 turns it off) -->
+                <check_updates>1</check_updates>
+            </general>
+            <sensitive>
+                <categories></categories>
+                <searches>0</searches>
+            </sensitive>
+            <sponsored>
+                <enabled>0</enabled>
+            </sponsored>
+            <display>
+                <enabled>0</enabled>
+                <in_grid_after>6</in_grid_after>
+            </display>
+            <push>
+                <enabled>0</enabled>
+                <trigger>after_purchase</trigger>
+                <after_pages>2</after_pages>
+                <repeat_days>30</repeat_days>
+            </push>
+        </irios_media>
+    </default>
+</config>

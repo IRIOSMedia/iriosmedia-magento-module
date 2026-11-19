@@ -1,0 +1,128 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <tab id="irios" translate="label" sortOrder="900">
+            <label>IRIOS Media</label>
+        </tab>
+        <section id="irios_media" translate="label" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+            <label>IRIOS Media</label>
+            <tab>irios</tab>
+            <resource>Irios_Media::config</resource>
+            <group id="general" translate="label comment" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>General</label>
+                <comment>Each store view can have its own IRIOS Media store.</comment>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Enable IRIOS Media</label>
+                    <comment>Sends the shopper events to IRIOS Media (only with consent) and shows its ads. Without it, or without the IRIOS Media domain and the Store ID, the store stays exactly as without the integration.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="version" translate="label" type="label" sortOrder="5" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Version</label>
+                    <frontend_model>Irios\Media\Block\Adminhtml\System\Config\VersionField</frontend_model>
+                </field>
+                <field id="js_domain" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>IRIOS Media domain</label>
+                    <comment>Domain of the IRIOS Media scripts, without https:// (e.g. yourstore.iriosmedia.online).</comment>
+                    <backend_model>Irios\Media\Model\Config\Backend\Domain</backend_model>
+                </field>
+                <field id="store_id" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Store ID</label>
+                    <comment>Numeric id of the store in IRIOS Media.</comment>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                </field>
+                <field id="consent_mode" translate="label comment" type="select" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Consent</label>
+                    <comment>Without consent there is no tracker and nothing identifies the shopper; ads, if any, are contextual. "External consent platform": it must call window.IriosMagento.setConsent(true | false) when the shopper decides.</comment>
+                    <source_model>Irios\Media\Model\Config\Source\ConsentMode</source_model>
+                </field>
+            </group>
+            <group id="sensitive" translate="label comment" sortOrder="15" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Sensitive Categories</label>
+                <comment>What a shopper looks at or buys in some categories may reveal their health (GDPR, art. 9), and ads must not be based on profiles built with it (Digital Services Act, art. 26.3). Nothing of a sensitive category is tied to the shopper: no events are sent from its pages, cart events go without its products, ads on its pages are contextual (no identifiers, as without consent) and the orders with any of its products are left out of the sync API, so those purchases never reach IRIOS Media.</comment>
+                <field id="categories" translate="label comment" type="multiselect" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Sensitive categories</label>
+                    <comment>Health categories (pharmacy, medical devices, intimate care…). A category covers all its subcategories, including the ones created later; a product is sensitive if any of its categories is (a variant, also through its configurable product). The same for every store view (Default Config scope).</comment>
+                    <source_model>Irios\Media\Model\Config\Source\Categories</source_model>
+                    <can_be_empty>1</can_be_empty>
+                </field>
+                <field id="searches" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Treat all searches as sensitive</label>
+                    <comment>A search is free text and can reveal a condition from any page. Yes: no search events, and the search results and the live search request their ads without identifiers.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+            </group>
+            <group id="sponsored" translate="label" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Sponsored Products</label>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Enable</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="slots" translate="label comment" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Search results positions</label>
+                    <comment>Each row is an ad from an ad unit at a position of the results grid (1 = first, up to 50). An ad unit can fill several positions.</comment>
+                    <frontend_model>Irios\Media\Block\Adminhtml\System\Config\SponsoredSlots</frontend_model>
+                    <backend_model>Irios\Media\Model\Config\Backend\SponsoredSlots</backend_model>
+                </field>
+                <field id="label" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Sponsored label</label>
+                    <comment>Text that tells an ad apart from organic results. Empty: "Sponsored" in the store language.</comment>
+                </field>
+            </group>
+            <group id="display" translate="label comment" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Display (Image and Video)</label>
+                <comment>Image or video ads in placements of the store pages: placed automatically or with the "IRIOS Media Display" widget.</comment>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Enable</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="list" translate="label comment" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Placements</label>
+                    <comment>Tag: lowercase letters, numbers, - or _ (used by the "IRIOS Media Display" widget, which can also place any placement on the home page or a CMS page). Format: the format of the ad unit in IRIOS Media (image or video). Device: the same spot can have one row per device (desktop from 768 px). Position: where it is placed automatically (category: sidebar, desktop only, above the products, inside the grid or after the products; product: before the description or before the related products), or Manual only (widget).</comment>
+                    <frontend_model>Irios\Media\Block\Adminhtml\System\Config\Display</frontend_model>
+                    <backend_model>Irios\Media\Model\Config\Backend\Display</backend_model>
+                </field>
+                <field id="in_grid_after" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Grid: after product</label>
+                    <comment>For the "Category: in grid" position: the placement goes after this product of the listing, the full width of the grid.</comment>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                </field>
+            </group>
+            <group id="push" translate="label" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Push Notifications</label>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Enable</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="ad_unit" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Ad unit ID</label>
+                    <validate>validate-digits</validate>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="auth" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Ad unit auth</label>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="trigger" translate="label comment" type="select" sortOrder="40" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>When to ask for permission</label>
+                    <comment>The browser permission prompt is shown only with consent: after a purchase (on the order success page) or after a number of pages of the visit.</comment>
+                    <source_model>Irios\Media\Model\Config\Source\PushTrigger</source_model>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="repeat_days" translate="label comment" type="text" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Ask again after (days)</label>
+                    <comment>If the shopper did not answer the browser prompt, it is not shown again until these days have passed (0: on every visit).</comment>
+                    <validate>validate-digits</validate>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="after_pages" translate="label" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Number of pages</label>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                    <depends>
+                        <field id="enabled">1</field>
+                        <field id="trigger">after_pages</field>
+                    </depends>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

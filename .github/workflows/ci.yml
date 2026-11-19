@@ -1,0 +1,65 @@
+# Every push and every pull request. The PHP unit tests of the module need Magento's own PHPUnit, which only exists
+# inside a store, so here only what can run without one: the storefront JS, its coverage floor and a syntax check.
+# bin/test.sh runs the PHP tests against the Docker store of the repo.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['**'] # a tag runs the Release workflow
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    name: Syntax on PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The versions of Magento 2.4.6 and 2.4.7
+        php: ['8.2', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: find src -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  xml:
+    name: Magento XML
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      # Well-formed: the schemas live in Magento, which is not here
+      - run: |
+          for file in $(find src -name '*.xml'); do
+            php -r 'exit(simplexml_load_file($argv[1]) === false ? 1 : 0);' "$file" \
+              || { echo "Malformed XML: $file" >&2; exit 1; }
+          done
+
+  javascript:
+    name: Storefront JS
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run lint
+      - name: The built file is what the sources build to
+        run: |
+          npm run build:js
+          git diff --exit-code -- src/view/frontend/web/js/irios.js \
+            || { echo "web/js/irios.js is not what web/js/src builds to: run npm run build:js and commit it" >&2; exit 1; }
+      - run: npx vitest run
+      - name: Coverage of the storefront JS
+        run: bin/coverage-js.sh

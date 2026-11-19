@@ -1,0 +1,8 @@
+{
+  "http-basic": {
+    "repo.magento.com": {
+      "username": "<public key from commercemarketplace.adobe.com → My Profile → Access Keys>",
+      "password": "<private key>"
+    }
+  }
+}

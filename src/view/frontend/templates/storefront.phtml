@@ -1,0 +1,16 @@
+<?php
+/**
+ * IRIOS Media: configuration (store settings and page context, no visitor data) and storefront JS. Nothing at all
+ * when the integration is not configured.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ * @var \Irios\Media\ViewModel\Storefront $viewModel
+ */
+$viewModel = $block->getData('view_model');
+if (!$viewModel->isEnabled()) {
+    return;
+}
+?>
+<script type="application/json" id="irios-config"><?= /* @noEscape JSON with <, >, & and quotes escaped */ $viewModel->configJson() ?></script>
+<script defer src="<?= $escaper->escapeUrl($viewModel->scriptUrl()) ?>"></script>

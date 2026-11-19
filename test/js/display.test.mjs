@@ -1,0 +1,165 @@
+// Display (image and video): automatic positions of the common catalog and the "IRIOS Media Display" widget.
+import { afterEach, describe, expect, it } from "vitest";
+import { settle, storefront } from "./harness.mjs";
+
+const ROWS = [
+  { tag: "plp-desktop", format: "image", type: "banner", device: "desktop", id: 8, auth: "y", position: "category_sidebar" },
+  { tag: "plp-mobile", format: "image", type: "banner", device: "mobile", id: 10, auth: "w", position: "category_in_grid" },
+  { tag: "plp-bottom", format: "image", type: "banner", device: "all", id: 11, auth: "v", position: "category_after_products" },
+  { tag: "pdp", format: "video", type: "video", device: "all", id: 9, auth: "x", position: "product_before_related" },
+  { tag: "home", format: "image", type: "banner", device: "all", id: 12, auth: "u", position: "" },
+];
+
+const banner = (adUnitId, extra = {}) => ({ adUnitId, banner: { width: 300, height: 250 }, brandName: "Brand", targetingTypes: ["PAGE_TYPE"], ...extra });
+
+const category = (n) =>
+  `<div class="sidebar sidebar-main"><div class="block filter">Filters</div></div>
+   <div class="column main"><div class="toolbar toolbar-products">top</div><div class="products wrapper grid products-grid"><ol class="products list items product-items">${Array.from(
+     { length: n },
+     (_, i) => `<li class="item product product-item"><div data-product-id="${i + 1}">P${i + 1}</div></li>`
+   ).join("")}</ol></div><div class="toolbar toolbar-products">bottom</div></div>`;
+
+function width(px) {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: px });
+}
+
+afterEach(() => width(1024));
+
+describe("Display: automatic positions", () => {
+  it("category page on desktop: sidebar and bottom in one auction with the category, rendered by the loader with a label", async () => {
+    const page = storefront({
+      config: { page: { pageType: "CATEGORY", category: ["Men", "Tops"] }, display: ROWS, displayInGridAfter: 2, sponsored: { label: "Advertisement" } },
+      body: category(4),
+      ads: () => [banner(8), banner(11)],
+    });
+    await settle(150);
+
+    expect(page.auctions).toHaveLength(1);
+    expect(page.auctions[0]).toMatchObject({
+      pageType: "CATEGORY",
+      category: ["Men", "Tops"],
+      adUnits: [
+        { id: 8, auth: "y", type: "banner" },
+        { id: 11, auth: "v", type: "banner" },
+      ],
+    });
+    // The mobile placement in the grid is not requested on desktop
+    expect(document.querySelector(".irios-banner-grid-item")).toBeNull();
+    const sidebar = document.querySelector(".sidebar-main").lastElementChild;
+    expect(sidebar.matches(".irios-banner[data-ad-unit='8']")).toBe(true);
+    expect(sidebar.querySelector(".creative")).not.toBeNull();
+    expect(sidebar.querySelector(".irios-sponsored-label").textContent).toBe("Advertisement");
+    // Bottom: after the listing and its bottom toolbar
+    const bottom = document.querySelector(".irios-banner[data-ad-unit='11']");
+    expect(bottom.previousElementSibling.textContent).toBe("bottom");
+    expect(page.auctions.rendered).toEqual([8, 11]);
+  });
+
+  it("category top: right above the products, after the top toolbar", async () => {
+    const page = storefront({
+      config: { page: { pageType: "CATEGORY", category: ["Men", "Tops"] }, display: [{ tag: "plp-top", format: "image", type: "banner", device: "all", id: 13, auth: "t", position: "category_before_products" }] },
+      body: category(4),
+      ads: () => [banner(13)],
+    });
+    await settle(150);
+
+    const top = document.querySelector(".irios-banner[data-ad-unit='13']");
+    expect(top.previousElementSibling.textContent).toBe("top");
+    expect(top.nextElementSibling.matches(".products.wrapper")).toBe(true);
+    expect(page.auctions.rendered).toEqual([13]);
+  });
+
+  it("on mobile, inside the grid after product N; a placement without an ad leaves no gap", async () => {
+    width(375);
+    const page = storefront({
+      config: { page: { pageType: "CATEGORY", category: ["Men"] }, display: ROWS, displayInGridAfter: 2 },
+      body: category(4),
+      ads: () => [banner(10)],
+    });
+    await settle(150);
+
+    const items = [...document.querySelector(".product-items").children];
+    expect(items[2].classList.contains("irios-banner-grid-item")).toBe(true);
+    expect(items[2].querySelector(".creative")).not.toBeNull();
+    // The bottom placement (all devices) had no ad: removed
+    expect(document.querySelector(".irios-banner[data-ad-unit='11']")).toBeNull();
+    expect(page.auctions[0].adUnits.map((u) => u.id)).toEqual([10, 11]);
+  });
+
+  it("no in-grid placement when the grid has N products or fewer", async () => {
+    width(375);
+    storefront({ config: { page: { pageType: "CATEGORY", category: ["Men"] }, display: ROWS, displayInGridAfter: 6 }, body: category(6), ads: () => [banner(10)] });
+    await settle(150);
+    expect(document.querySelector(".irios-banner-grid-item")).toBeNull();
+  });
+
+  it("product page: the video placement before the related products, with its type", async () => {
+    const page = storefront({
+      config: { page: { pageType: "PRODUCT_DETAIL", category: ["Men", "Hoodies"] }, display: ROWS },
+      body: '<div class="product info detailed">tabs</div><div class="block related">related</div>',
+      ads: () => [{ adUnitId: 9, video: { width: 640, height: 360 } }],
+    });
+    await settle(150);
+
+    expect(page.auctions[0]).toMatchObject({ pageType: "PRODUCT_DETAIL", adUnits: [{ id: 9, type: "video" }] });
+    expect(document.querySelector(".block.related").previousElementSibling.querySelector("video")).not.toBeNull();
+  });
+
+  it("no ads without the category the page type requires", async () => {
+    const page = storefront({ config: { page: { pageType: "CATEGORY", category: [] }, display: ROWS }, body: category(4), ads: () => [banner(8)] });
+    await settle(150);
+    expect(page.auctions).toEqual([]);
+    expect(document.querySelector(".irios-banner")).toBeNull();
+  });
+});
+
+describe("Display: the IRIOS Media Display widget", () => {
+  it("resolves its tag with the configuration and uses its page type on pages the module does not classify", async () => {
+    const page = storefront({
+      config: { page: { pageType: "" }, display: ROWS },
+      body: '<div class="cms-content"><div class="irios-display" data-tag="home" data-page-type="HOMEPAGE"></div></div>',
+      ads: () => [banner(12)],
+    });
+    await settle(150);
+
+    expect(page.auctions[0]).toMatchObject({ pageType: "HOMEPAGE", adUnits: [{ id: 12, auth: "u", type: "banner" }] });
+    expect(document.querySelector(".irios-display .irios-banner .creative")).not.toBeNull();
+  });
+
+  it("without a page type on an unclassified page, or with an unknown tag, no auction", async () => {
+    const page = storefront({
+      config: { page: { pageType: "" }, display: ROWS },
+      body: '<div class="irios-display" data-tag="home"></div><div class="irios-display" data-tag="unknown" data-page-type="HOMEPAGE"></div>',
+      ads: () => [banner(12)],
+    });
+    await settle(150);
+    expect(page.auctions).toEqual([]);
+    expect(document.querySelector(".irios-banner")).toBeNull();
+  });
+
+  it("the script that renders the creative carries the CSP nonce, which comes with the private content and not with the cached page", async () => {
+    storefront({
+      config: { page: { pageType: "" }, display: ROWS },
+      context: { consent: false, uids: [], cspNonce: "abc123" },
+      body: '<div class="irios-display" data-tag="home" data-page-type="PROMOTIONS"></div>',
+      ads: () => [banner(12)],
+    });
+    await settle(150);
+    expect(document.querySelector(".irios-banner script").getAttribute("nonce")).toBe("abc123");
+  });
+});
+
+describe("Display: once per page", () => {
+  it("running it again does not place the automatic positions twice", async () => {
+    storefront({
+      config: { page: { pageType: "PRODUCT_DETAIL", category: ["Men"] }, display: ROWS },
+      body: '<div class="block related">related</div>',
+      ads: () => [{ adUnitId: 9, video: { width: 640, height: 360 } }],
+    });
+    await settle(150);
+    window.IriosMagento._internal.renderDisplay();
+    await settle(150);
+    expect(document.querySelectorAll(".irios-banner")).toHaveLength(1);
+    expect(document.querySelector(".irios-banner").style.margin).toBe("1.5em 0px");
+  });
+});

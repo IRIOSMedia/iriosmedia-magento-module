@@ -1,0 +1,32 @@
+<?php
+/**
+ * IRIOS Media: search results page with Sponsored Products. The results stay hidden until the ads are placed (the
+ * storefront JS adds irios-ads-ready to <html>), so they do not jump; at most 1.5 s, even if the JS never runs. CSS
+ * only: no inline script.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Irios\Media\ViewModel\Storefront $viewModel
+ */
+$viewModel = $block->getData('view_model');
+if (!$viewModel->hasSearchAds()) {
+    return;
+}
+
+// What the theme calls its results; see the layout. Without it there is nothing to hide, and the ads just appear.
+// A selector, not CSS: nothing that could close this rule or the <style> tag
+$selector = trim(str_replace(['{', '}', '<', '>', ';'], '', (string) $block->getData('results_selector')));
+if ($selector === '') {
+    return;
+}
+$hidden = implode(",\n", array_map(
+    static fn (string $part): string => 'html:not(.irios-ads-ready) ' . trim($part),
+    explode(',', $selector)
+));
+?>
+<style>
+@keyframes irios-reveal { to { visibility: visible; } }
+<?= /* @noEscape */ $hidden ?> {
+    visibility: hidden;
+    animation: irios-reveal 0s 1.5s forwards;
+}
+</style>

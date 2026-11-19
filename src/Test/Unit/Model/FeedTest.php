@@ -1,0 +1,322 @@
+<?php
+declare(strict_types=1);
+
+namespace Irios\Media\Test\Unit\Model;
+
+use Irios\Media\Model\Feed;
+use Irios\Media\Model\Sensitivity;
+use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\DB\Select;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Sales\Api\Data\OrderAddressInterface;
+use Magento\Sales\Model\Order;
+use Magento\Sales\Model\Order\Item;
+use Magento\Sales\Model\ResourceModel\Order\Collection;
+use Magento\Sales\Model\ResourceModel\Order\CollectionFactory as OrderCollectionFactory;
+use Magento\Store\Model\Store;
+use Magento\Store\Model\StoreManagerInterface;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * What the sync service is given for an order. The store hashes the identifiers itself and only when the shopper
+ * consented: an email address or a phone number must never leave the store in the clear.
+ */
+class FeedTest extends TestCase
+{
+    private const EMAIL = ' Feed.Test@Example.com ';
+    private const PHONE = '600 123 456';
+    private const UID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+
+    /** @param array<string, mixed> $data overrides of the order's own fields */
+    private function orderData(bool $consent, array $data = [], array $items = []): array
+    {
+        return $this->feed($this->order($consent, $data, $items))->order(7752)[0]['data'];
+    }
+
+    /** @param array<string, mixed> $data overrides of the order's own fields */
+    private function order(bool $consent, array $data = [], array $items = []): Order
+    {
+        $billing = $this->createMock(OrderAddressInterface::class);
+        $billing->method('getTelephone')->willReturn(self::PHONE);
+        $billing->method('getCountryId')->willReturn('ES');
+        $billing->method('getRegionCode')->willReturn('CA');
+        $billing->method('getPostcode')->willReturn('11001');
+
+        $order = $this->getMockBuilder(Order::class)->disableOriginalConstructor()
+            ->onlyMethods(['getBillingAddress', 'getAllVisibleItems'])->getMock();
+        $order->method('getBillingAddress')->willReturn($billing);
+        $order->method('getAllVisibleItems')->willReturn($items);
+        $order->setData($data + [
+            'entity_id' => 7752,
+            'increment_id' => '000007752',
+            'created_at' => '2026-11-11 14:48:16',
+            'updated_at' => '2026-11-11 14:50:00',
+            'state' => Order::STATE_PROCESSING,
+            'customer_id' => 5,
+            'customer_is_guest' => 0,
+            'customer_email' => self::EMAIL,
+            'order_currency_code' => 'EUR',
+            'grand_total' => 49.9,
+            'subtotal' => 41.24,
+            'tax_amount' => 8.66,
+            'shipping_incl_tax' => 4.13,
+            'discount_amount' => -5.5,
+            'irios_media_consent' => $consent ? 1 : 0,
+            'irios_media_uid' => $consent ? self::UID : null,
+        ]);
+        return $order;
+    }
+
+    private function feed(?Order $order, array $rows = [], ?Sensitivity $sensitivity = null): Feed
+    {
+        $select = $this->createMock(Select::class);
+        $select->method('joinLeft')->willReturnSelf();
+        $select->method('order')->willReturnSelf();
+        $select->method('limit')->willReturnSelf();
+        $select->method('where')->willReturnSelf();
+
+        $collection = $this->createMock(Collection::class);
+        $collection->method('addFieldToFilter')->willReturnSelf();
+        $collection->method('getSelect')->willReturn($select);
+        $collection->method('getFirstItem')->willReturn($order ?? new \Magento\Framework\DataObject());
+        $collection->method('getItems')->willReturn($rows);
+
+        $orders = $this->createMock(OrderCollectionFactory::class);
+        $orders->method('create')->willReturn($collection);
+
+        $store = $this->createMock(Store::class);
+        $store->method('getId')->willReturn(1);
+        $storeManager = $this->createMock(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturn($store);
+
+        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
+        $scopeConfig->method('getValue')->willReturn('ES');
+
+        return new Feed(
+            $orders,
+            $this->createMock(CustomerRepositoryInterface::class),
+            $this->createMock(ResourceConnection::class),
+            $storeManager,
+            $scopeConfig,
+            $sensitivity ?? $this->createMock(Sensitivity::class)
+        );
+    }
+
+    private function item(array $data, ?Item $child = null): Item
+    {
+        $item = $this->createMock(Item::class);
+        foreach ($data as $method => $value) {
+            $item->method($method)->willReturn($value);
+        }
+        $item->method('getChildrenItems')->willReturn($child ? [$child] : []);
+        return $item;
+    }
+
+    public function testAnOrderWithConsentCarriesItsIdentifiersHashedAndNoPersonalDataInTheClear(): void
+    {
+        $data = $this->orderData(true);
+
+        $this->assertTrue($data['consent']);
+        $this->assertSame('5', $data['customer_id']);
+        $this->assertSame([
+            'crm' => '5',
+            'email_sha256' => hash('sha256', 'feed.test@example.com'),
+            'phone_sha256' => hash('sha256', '+34600123456'),
+            'browser_id' => self::UID,
+        ], $data['uids']);
+        $this->assertSame(['country' => 'ES', 'region' => 'CA', 'postcode' => '11001'], $data['address']);
+
+        $json = json_encode($data);
+        $this->assertStringNotContainsStringIgnoringCase('example.com', $json);
+        $this->assertStringNotContainsString('600 123 456', $json);
+        $this->assertStringNotContainsString('600123456', $json);
+    }
+
+    public function testAnOrderWithoutConsentCarriesNoIdentifiersAtAll(): void
+    {
+        $data = $this->orderData(false);
+
+        $this->assertFalse($data['consent']);
+        $this->assertNull($data['uids']);
+        $this->assertNull($data['address']);
+        $this->assertNull($data['customer_id']);
+        // What the order is worth is not personal: it is still sent
+        $this->assertSame('49.90', $data['total']);
+        $this->assertSame('000007752', $data['number']);
+    }
+
+    /** A guest has no customer record to join: there is no CRM uid, only the hashes of what they typed. */
+    public function testAGuestOrderHasNoCrmUid(): void
+    {
+        $uids = $this->orderData(true, ['customer_is_guest' => 1])['uids'];
+
+        $this->assertArrayNotHasKey('crm', $uids);
+        $this->assertSame(hash('sha256', 'feed.test@example.com'), $uids['email_sha256']);
+    }
+
+    public function testOnlyAWellFormedBrowserIdIsSent(): void
+    {
+        $this->assertArrayNotHasKey('browser_id', $this->orderData(true, ['irios_media_uid' => 'fc:' . self::UID])['uids']);
+        $this->assertArrayNotHasKey('browser_id', $this->orderData(true, ['irios_media_uid' => ''])['uids']);
+        $this->assertArrayNotHasKey('browser_id', $this->orderData(true, ['irios_media_uid' => 12345])['uids']);
+    }
+
+    public function testAmountsAreSentWithTwoDecimalsAndTheDiscountAsAPositiveAmount(): void
+    {
+        $data = $this->orderData(true, ['grand_total' => 49.9, 'tax_amount' => 0, 'discount_amount' => -5.5]);
+
+        $this->assertSame('49.90', $data['total']);
+        $this->assertSame('41.24', $data['subtotal']);
+        $this->assertSame('0.00', $data['tax']);
+        $this->assertSame('4.13', $data['shipping']);
+        $this->assertSame('5.50', $data['discount']);
+        $this->assertSame('EUR', $data['currency']);
+    }
+
+    public function testDatesAreSentAsUtcIso8601(): void
+    {
+        $data = $this->orderData(true);
+
+        $this->assertSame('2026-11-11T14:48:16Z', $data['created_at']);
+        $this->assertSame('2026-11-11T14:50:00Z', $data['updated_at']);
+    }
+
+    /** The unit price before and after the line's discounts, so the service never has to divide by the quantity. */
+    public function testALineCarriesTheUnitPriceBeforeAndAfterItsDiscounts(): void
+    {
+        $line = $this->orderData(true, [], [$this->item([
+            'getQtyOrdered' => 2.0,
+            'getProductId' => 12,
+            'getProductType' => 'simple',
+            'getSku' => 'MH01',
+            'getPriceInclTax' => 20.0,
+            'getRowTotalInclTax' => 40.0,
+            'getDiscountAmount' => 10.0,
+        ])])['items'][0];
+
+        $this->assertSame([
+            'product_id' => '12',
+            'parent_id' => null,
+            'sku' => 'MH01',
+            'quantity' => 2,
+            'price' => '20.00',
+            'price_after_discounts' => '15.00',
+        ], $line);
+    }
+
+    /** IRIOS Media counts the variant that was bought, not the configurable that was clicked. */
+    public function testAConfigurableLineIsSentAsItsVariantWithTheConfigurableAsParent(): void
+    {
+        $child = $this->item(['getProductId' => 34]);
+        $line = $this->orderData(true, [], [$this->item([
+            'getQtyOrdered' => 1.0,
+            'getProductId' => 12,
+            'getProductType' => 'configurable',
+            'getSku' => 'WJ01',
+            'getPriceInclTax' => 33.0,
+            'getRowTotalInclTax' => 33.0,
+            'getDiscountAmount' => 0.0,
+        ], $child)])['items'][0];
+
+        $this->assertSame('34', $line['product_id']);
+        $this->assertSame('12', $line['parent_id']);
+    }
+
+    public function testALineWithoutQuantityIsNotSent(): void
+    {
+        $items = $this->orderData(true, [], [$this->item([
+            'getQtyOrdered' => 0.0,
+            'getProductId' => 12,
+            'getProductType' => 'simple',
+        ])])['items'];
+
+        $this->assertSame([], $items);
+    }
+
+    /** The endpoint answers for paid orders of this store view only: anything else is simply not there. */
+    public function testAnOrderThatIsNotAPaidOrderOfThisStoreViewIsNotFound(): void
+    {
+        $this->expectException(NoSuchEntityException::class);
+        $this->feed(null)->order(999);
+    }
+
+    /**
+     * Sensitive categories 5 (and everything under it): product 34 is in 1/2/5/9, product 12 in 1/2/8, product 40 in no
+     * category, and product 77 no longer exists.
+     */
+    private function sensitivity(): Sensitivity
+    {
+        $sensitivity = $this->getMockBuilder(Sensitivity::class)->disableOriginalConstructor()
+            ->onlyMethods(['categoryIds', 'productPaths'])->getMock();
+        $sensitivity->method('categoryIds')->willReturn([5]);
+        $paths = [34 => ['1/2/5/9'], 12 => ['1/2/8'], 40 => []];
+        $sensitivity->method('productPaths')->willReturnCallback(
+            static fn (array $ids) => array_intersect_key($paths, array_flip($ids))
+        );
+        return $sensitivity;
+    }
+
+    private function simpleLine(int $productId): Item
+    {
+        return $this->item(['getQtyOrdered' => 1.0, 'getProductId' => $productId, 'getProductType' => 'simple',
+            'getPriceInclTax' => 10.0, 'getRowTotalInclTax' => 10.0, 'getDiscountAmount' => 0.0]);
+    }
+
+    /** A purchase of a health product must never reach IRIOS Media: for the sync service that order does not exist. */
+    public function testAnOrderWithASensitiveProductIsNotFound(): void
+    {
+        $order = $this->order(true, [], [$this->simpleLine(12), $this->simpleLine(34)]);
+        $this->expectException(NoSuchEntityException::class);
+        $this->feed($order, [], $this->sensitivity())->order(7752);
+    }
+
+    public function testAnOrderWithoutSensitiveProductsIsSentWhole(): void
+    {
+        $order = $this->order(true, [], [$this->simpleLine(12), $this->simpleLine(40)]);
+        $data = $this->feed($order, [], $this->sensitivity())->order(7752)[0]['data'];
+        $this->assertSame(['12', '40'], array_column($data['items'], 'product_id'));
+    }
+
+    /** The variant bought counts, and so does its configurable: either one in a sensitive category is enough. */
+    public function testAConfigurableWhoseVariantIsSensitiveLeavesTheOrderOut(): void
+    {
+        $line = $this->item([
+            'getQtyOrdered' => 1.0, 'getProductId' => 12, 'getProductType' => 'configurable',
+            'getPriceInclTax' => 10.0, 'getRowTotalInclTax' => 10.0, 'getDiscountAmount' => 0.0,
+        ], $this->item(['getProductId' => 34]));
+        $this->expectException(NoSuchEntityException::class);
+        $this->feed($this->order(true, [], [$line]), [], $this->sensitivity())->order(7752);
+    }
+
+    /** A product that no longer exists cannot be checked: in doubt, the order is left out. */
+    public function testAnOrderWithAProductThatCannotBeCheckedIsLeftOut(): void
+    {
+        $this->expectException(NoSuchEntityException::class);
+        $this->feed($this->order(true, [], [$this->simpleLine(77)]), [], $this->sensitivity())->order(7752);
+    }
+
+    /** The list leaves the order out, and the cursor still goes after it: it is not read again on the next page. */
+    public function testTheOrdersListLeavesOutSensitiveOrdersAndKeepsItsCursor(): void
+    {
+        $rows = [
+            $this->order(true, ['entity_id' => 1, 'updated_at' => '2026-11-11 10:00:00'], [$this->simpleLine(12)]),
+            $this->order(true, ['entity_id' => 2, 'updated_at' => '2026-11-11 11:00:00'], [$this->simpleLine(34)]),
+            $this->order(true, ['entity_id' => 3, 'updated_at' => '2026-11-11 12:00:00'], [$this->simpleLine(40)]),
+        ];
+        $page = $this->feed(null, $rows, $this->sensitivity())->orders(null, null, 2)[0];
+
+        $this->assertSame(['1'], array_column($page['data'], 'id'));
+        $this->assertSame(
+            rtrim(strtr(base64_encode('2026-11-11 11:00:00|2'), '+/', '-_'), '='),
+            $page['next_cursor']
+        );
+    }
+
+    public function testWithoutSensitiveCategoriesNothingIsLeftOut(): void
+    {
+        $order = $this->order(true, [], [$this->simpleLine(77)]);
+        $this->assertSame('7752', $this->feed($order)->order(7752)[0]['data']['id']);
+    }
+}

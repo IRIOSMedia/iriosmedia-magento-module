@@ -1,0 +1,62 @@
+/* IRIOS Media configuration. One layout for every group of the section, so they all line up: a narrower label
+   column than Magento's default (19% instead of 33%: the labels are short) and wider fields; the Sponsored Products and Display tables
+   take the whole width of the field column. */
+fieldset[id^="irios_media_"] > table.form-list > colgroup.label,
+fieldset[id^="irios_media_"] > table.form-list > tbody > tr > td.label {
+    width: 19%;
+}
+fieldset[id^="irios_media_"] > table.form-list > colgroup.value,
+fieldset[id^="irios_media_"] > table.form-list > tbody > tr > td.value {
+    width: 81%;
+}
+/* The scope column is empty in this section (the scope shows under the label) */
+fieldset[id^="irios_media_"] > table.form-list > colgroup.scope-label,
+fieldset[id^="irios_media_"] > table.form-list > tbody > tr > td:not(.label):not(.value) {
+    width: 0;
+    padding: 0;
+}
+fieldset[id^="irios_media_"] td.value > select,
+fieldset[id^="irios_media_"] td.value > input.input-text,
+fieldset[id^="irios_media_"] td.value > p.note {
+    width: 100%;
+    max-width: 520px;
+}
+#irios_media_sponsored_slots,
+#irios_media_display_list {
+    width: 100%;
+}
+#irios_media_sponsored_slots th,
+#irios_media_sponsored_slots td,
+#irios_media_display_list th,
+#irios_media_display_list td {
+    padding-left: 6px;
+    padding-right: 6px;
+}
+#irios_media_sponsored_slots input,
+#irios_media_display_list input,
+#irios_media_display_list select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+#irios_media_display_list th:nth-child(1) { min-width: 85px; }  /* Tag */
+#irios_media_display_list th:nth-child(2) { min-width: 100px; } /* Format */
+#irios_media_display_list th:nth-child(3) { min-width: 114px; } /* Device */
+#irios_media_display_list th:nth-child(4) { min-width: 65px; }  /* Ad unit id */
+#irios_media_display_list th:nth-child(5) { width: 30%; }       /* Auth: takes the space left */
+#irios_media_display_list th:nth-child(6) { min-width: 168px; } /* Position */
+#irios_media_sponsored_slots th:nth-child(1) { min-width: 70px; }  /* Position */
+#irios_media_sponsored_slots th:nth-child(2) { min-width: 90px; }  /* Ad unit id */
+#irios_media_sponsored_slots th:nth-child(3) { width: 60%; }       /* Auth */
+/* Fields with short values (Yes/No, numbers): all the same short width */
+#irios_media_general_enabled,
+#irios_media_sponsored_enabled,
+#irios_media_display_enabled,
+#irios_media_push_enabled,
+#irios_media_general_store_id,
+#irios_media_push_ad_unit,
+#irios_media_push_after_pages,
+#irios_media_push_repeat_days,
+#irios_media_display_in_grid_after {
+    width: 160px;
+}

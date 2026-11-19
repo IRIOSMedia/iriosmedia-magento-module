@@ -1,0 +1,194 @@
+// The same thing a Hyvä storefront is: Tailwind markup instead of Luma's, Alpine instead of Knockout, and neither
+// jQuery nor RequireJS on the page. The module is a plain script precisely so that it works there, and these tests
+// are what says it does: the ads are placed, the events are sent, and nothing is left hanging.
+//
+// The theme itself is commercial and is not installed here, so what is reproduced is what makes a Hyvä page
+// different from a Luma one. What this cannot show is how the theme's own CSS lays the ads out.
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { productAd, settle, storefront } from "./harness.mjs";
+
+beforeAll(() => {
+  // jsdom does no layout: every attached element counts as visible
+  Object.defineProperty(window.HTMLElement.prototype, "offsetParent", {
+    configurable: true,
+    get() {
+      return this.isConnected ? this.parentNode : null;
+    },
+  });
+});
+
+beforeEach(() => {
+  // Hyvä ships neither: anything that assumed they were there would break the whole storefront
+  delete window.jQuery;
+  delete window.require;
+  delete window.requirejs;
+  // Alpine is what drives a Hyvä page
+  window.Alpine = { start() {}, data() {}, store() {} };
+});
+
+/** A product of a Hyvä listing: Tailwind classes, no Luma ids, the form driven by Alpine. */
+function item(id, name) {
+  return `<li class="item product product-item">
+    <div class="product-item-info flex flex-col h-full w-full">
+      <a href="http://localhost:3000/p${id}.html" class="product photo product-item-photo"><img src="/i${id}.jpg" alt="${name}"></a>
+      <div class="product details product-item-details flex flex-col h-full">
+        <strong class="product name product-item-name"><a class="product-item-link" href="http://localhost:3000/p${id}.html">${name}</a></strong>
+        <div class="price-box price-final_price" data-product-id="${id}"><span class="price">${id},00 €</span></div>
+        <form x-data="initAddToCart()" @submit.prevent="addToCart($event)" action="/checkout/cart/add/product/${id}/">
+          <input type="hidden" name="product" value="${id}">
+          <button type="submit" class="action primary tocart">Añadir al carrito</button>
+        </form>
+      </div>
+    </div>
+  </li>`;
+}
+
+const results = (ids) =>
+  `<div class="search results">
+    <div class="products wrapper grid products-grid">
+      <ol class="products list items product-items grid grid-cols-2 md:grid-cols-4 gap-4">${ids.map((id) => item(id, "Organic " + id)).join("")}</ol>
+    </div>
+  </div>`;
+
+const SEARCH = { pageType: "SEARCH", searchQuery: "bag" };
+const UNITS = { units: [{ adUnit: 7, auth: "a", positions: [1, 3] }], label: "Advertisement" };
+const AD_INFO = { title: "Why you see this ad", reasons: { SEARCH: "Los términos de búsqueda." }, name: "Name", payer: "Paid by", ok: "Got it" };
+const WITH_CONSENT = { consent: true, uids: [] };
+
+function cards(url) {
+  const ids = url.searchParams.get("ids").split(",");
+  return {
+    cards: ids.map((id) => ({ id, productId: Number(id) })),
+    html: `<ol class="products list items product-items">${ids.map((id) => item(Number(id), "Ad " + id)).join("")}</ol>`,
+  };
+}
+
+/** Id of each visible row of the listing, with "*" if it is an ad. */
+const grid = () =>
+  [...document.querySelectorAll(".product-items > li")]
+    .filter((li) => li.style.display !== "none")
+    .map((li) => li.querySelector("[data-product-id]").getAttribute("data-product-id") + (li.classList.contains("irios-sponsored") ? "*" : ""));
+
+describe("Hyvä: a storefront with no jQuery and no RequireJS", () => {
+  it("places the Sponsored Products at their positions", async () => {
+    const store = storefront({
+      config: { page: SEARCH, sponsored: UNITS, adInfo: AD_INFO },
+      context: WITH_CONSENT,
+      body: results([1, 2, 3]),
+      ads: () => [productAd(7, 47, 0), productAd(7, 5, 1)],
+      cards,
+    });
+    await settle(150);
+
+    expect(store.auctions[0]).toMatchObject({ pageType: "SEARCH", searchQuery: "bag" });
+    expect(grid()).toEqual(["47*", "1", "5*", "2", "3"]);
+  });
+
+  it("labels the ad and offers «About this ad»", async () => {
+    storefront({
+      config: { page: SEARCH, sponsored: UNITS, adInfo: AD_INFO },
+      context: WITH_CONSENT,
+      body: results([1, 2, 3]),
+      ads: () => [productAd(7, 47, 0)],
+      cards,
+    });
+    await settle(150);
+
+    const label = document.querySelector(".irios-sponsored .irios-sponsored-label");
+    expect(label.textContent).toContain("Advertisement");
+    expect(label.querySelector("[data-irios-info], .irios-ad-info")).not.toBeNull();
+  });
+
+  it("sends the page events", async () => {
+    const store = storefront({
+      // The events of the page are resolved on the server (PageResolver) and printed with the config
+      config: { page: SEARCH, events: [{ id: "search", value: "bag" }], sponsored: UNITS, adInfo: AD_INFO },
+      context: WITH_CONSENT,
+      body: results([1, 2, 3]),
+      ads: () => [],
+      cards,
+    });
+    await settle(150);
+
+    const ids = store.sent.map((e) => e.id);
+    expect(ids).toContain("page-view");
+    expect(ids).toContain("search");
+  });
+
+  it("takes the consent and the uids from the theme's own private content reload", async () => {
+    // Hyvä reloads its private content and announces it with this event, instead of the request the module makes
+    const store = storefront({
+      config: { page: SEARCH, sponsored: UNITS, adInfo: AD_INFO },
+      context: { consent: false, uids: [] },
+      body: results([1, 2]),
+      ads: () => [],
+      cards,
+    });
+    await settle(60);
+    expect(store.sent).toEqual([]);
+
+    window.dispatchEvent(
+      new window.CustomEvent("private-content-loaded", {
+        detail: { data: { irios: { consent: true, uids: [{ namespace: "CRM", uid: "7" }], events: [] } } },
+      })
+    );
+    await settle(150);
+
+    expect(store.sent.map((e) => e.id)).toContain("page-view");
+    expect(store.sent.at(-1).uids).toEqual([{ namespace: "CRM", uid: "7" }]);
+  });
+
+  it("the ad's add to cart works without the Luma widget behind it", async () => {
+    storefront({
+      config: { page: SEARCH, sponsored: UNITS, adInfo: AD_INFO },
+      context: WITH_CONSENT,
+      body: results([1, 2, 3]),
+      ads: () => [productAd(7, 47, 0)],
+      cards,
+    });
+    await settle(150);
+
+    const form = document.querySelector(".irios-sponsored form");
+    expect(form, "the ad keeps the theme's form").not.toBeNull();
+    expect(form.getAttribute("x-data"), "Alpine's own, untouched").toBe("initAddToCart()");
+    expect(form.querySelector('input[name="product"]').value).toBe("47");
+  });
+
+  it("nothing on the page assumed jQuery or RequireJS", async () => {
+    const errors = [];
+    window.addEventListener("error", (e) => errors.push(String(e.message)));
+    storefront({
+      config: { page: SEARCH, sponsored: UNITS, adInfo: AD_INFO },
+      context: WITH_CONSENT,
+      body: results([1, 2, 3]),
+      ads: () => [productAd(7, 47, 0)],
+      cards,
+    });
+    await settle(200);
+
+    expect(errors).toEqual([]);
+    expect(window.jQuery, "the module must not bring it in").toBeUndefined();
+    expect(window.require).toBeUndefined();
+  });
+
+  it("a theme that names its listing differently is adapted from its own di.xml", async () => {
+    // What the Selectors argument of a Hyvä theme would have changed
+    const body = `<div class="search results"><div class="mi-rejilla">
+      ${[1, 2].map((id) => item(id, "Organic " + id).replace(/class="item product product-item"/, 'class="mi-ficha"')).join("")}
+    </div></div>`;
+    const store = storefront({
+      config: { page: SEARCH, sponsored: UNITS, adInfo: AD_INFO, selectors: { item: ".mi-ficha" } },
+      context: WITH_CONSENT,
+      body,
+      ads: () => [productAd(7, 47, 0)],
+      cards: (url) => ({
+        cards: url.searchParams.get("ids").split(",").map((id) => ({ id, productId: Number(id) })),
+        html: `<div class="mi-rejilla">${item(47, "Ad 47").replace(/class="item product product-item"/, 'class="mi-ficha"')}</div>`,
+      }),
+    });
+    await settle(150);
+
+    expect(store.auctions).toHaveLength(1);
+    expect(document.querySelector(".mi-rejilla > .irios-sponsored"), "the ad goes into the theme's own listing").not.toBeNull();
+  });
+});

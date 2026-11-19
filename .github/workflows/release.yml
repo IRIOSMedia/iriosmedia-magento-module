@@ -1,0 +1,70 @@
+# Release of the module: pushing a tag vX.Y.Z (git tag v1.0.0 && git push origin v1.0.0) checks the code (PHP lint
+# on every supported PHP version, storefront JS tests), builds the package with that version (bin/package.sh) and
+# publishes the GitHub release with the zip and the notes of that version in CHANGELOG.md ("## X.Y.Z - date").
+# The PHPUnit tests and the end-to-end flow need the Docker store: run bin/test.sh and e2e/run.sh before tagging.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  lint:
+    name: PHP ${{ matrix.php }} lint
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ["8.2", "8.3", "8.4"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: none
+      - name: Lint
+        run: find src -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+  js:
+    name: Storefront JS tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm test
+
+  release:
+    name: Package and release
+    needs: [lint, js]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version and notes from CHANGELOG.md
+        id: version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v v="$VERSION" '
+            $0 ~ "^## " && found { exit }
+            $0 ~ "^## " v "( |$)" { found = 1; next }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "CHANGELOG.md has no section \"## $VERSION\": add it before tagging" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Package
+        id: package
+        run: echo "zip=$(bin/package.sh "${{ steps.version.outputs.version }}")" >> "$GITHUB_OUTPUT"
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "${{ steps.package.outputs.zip }}" \
+            --title "IRIOS Media for Magento ${{ steps.version.outputs.version }}" \
+            --notes-file notes.md

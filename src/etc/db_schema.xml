@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <!-- IRIOS Media attribution of each purchase, in the module's own table: Magento core tables are not altered.
+         Read by the IRIOS Media sync service through the orders' extension_attributes of the REST API. -->
+    <table name="irios_media_order" resource="sales" engine="innodb" comment="IRIOS Media order attribution">
+        <column xsi:type="int" name="order_id" unsigned="true" nullable="false" comment="Order ID (sales_order.entity_id)"/>
+        <column xsi:type="varchar" name="irios_uid" nullable="true" length="64" comment="IRIOS Media browser id (irs1P), only with consent"/>
+        <column xsi:type="smallint" name="irios_consent" unsigned="true" nullable="false" default="0" comment="IRIOS Media consent when the order was placed"/>
+        <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" on_update="false" comment="Created at"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="order_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="IRIOS_MEDIA_ORDER_ORDER_ID_SALES_ORDER_ENTITY_ID" table="irios_media_order"
+                    column="order_id" referenceTable="sales_order" referenceColumn="entity_id" onDelete="CASCADE"/>
+    </table>
+</schema>
