@@ -99,11 +99,18 @@ Magento REST API and is the only one that sends them to IRIOS Media.
 The module is a plain script with no RequireJS, Knockout or Alpine of its own, so it runs on a Hyvä storefront: that
 much is covered by tests (`test/js/hyva.test.mjs`) that mount a page with neither jQuery nor RequireJS, with Alpine
 driving it and Hyvä's private content reload, and check that the ads are placed, labelled and tracked and that the
-events are sent. What those tests cannot show is how a particular theme's CSS lays the ads out; the theme itself is
-commercial and is not installed here.
+events are sent. How the ads look depends on each theme's CSS, so check them on your own storefront.
 
-Where the ads go is found by selectors, and the defaults are Luma's. A theme that names its listing, its sidebar or
-its product tabs differently points them at its own, in its `di.xml`:
+To place the ads, the module has to find certain parts of your pages: the product listing, each product in it, the
+toolbar with sorting and pagination, the sidebar, the product tabs and the related products. It finds them by their
+CSS class, and out of the box it looks for the ones Luma uses. **If your theme is Luma or based on it, you don't need
+to do anything here.** If it can't find a part, that ad simply isn't shown: the store keeps working as usual.
+
+If your theme names those parts differently, you have two ways to fix it, and you can combine them.
+
+**Option 1: tell the module what your theme calls each part.** This is done in your theme's `di.xml`, without waiting
+for a new version of the module. You only give the parts that are different; the rest keep the default
+(`src/Model/Selectors.php`):
 
 ```xml
 <type name="Irios\Media\Model\Selectors">
@@ -116,13 +123,21 @@ its product tabs differently points them at its own, in its `di.xml`:
 </type>
 ```
 
-The names are `grid`, `item`, `listingControls`, `sidebar`, `productTabs` and `related`; what is not given keeps the
-default (`src/Model/Selectors.php`).
+What each name is for:
 
-- `grid` and `item` (the listing and each product in it): Sponsored Products in the search results, which go only
-  inside the listing, and the Display positions in or around it.
-- `listingControls`, `sidebar`, `productTabs` and `related`: only the other automatic Display positions. Not needed
-  when those placements are *Manual only* and placed with the **IRIOS Media Display** widget instead.
+- `grid` and `item`: Sponsored Products are inserted *inside* the search results, so the module needs to know where
+  the listing is and what a product in it looks like. Display placements in or around the listing use them too.
+- `listingControls`, `sidebar`, `productTabs` and `related`: only the other automatic Display positions.
+
+To find a selector, open the page in your browser, right-click the part and choose *Inspect*. Look for a class or an
+id that only that part has, for example `.my-product-card`. You can check it in the browser console with
+`document.querySelectorAll('.my-product-card')`: it should find exactly that part (for `item`, one per product).
+
+**Option 2: place the Display ads by hand.** Display ads don't need the automatic positions. Set the placement's
+position to *Manual only* and put the **IRIOS Media Display** widget wherever you want it
+([Display](#display-image-and-video)). Then `listingControls`, `sidebar`, `productTabs` and `related` are not needed.
+This doesn't work for Sponsored Products: they have to go inside the search results, so for them option 1 is the only
+one.
 
 What is kept hidden while the ads are placed, so the results are not seen jumping, is Luma's too. A theme overrides
 the `results_selector` argument of the `irios.media.anti.flicker` block in its own `catalogsearch_result_index.xml`;
