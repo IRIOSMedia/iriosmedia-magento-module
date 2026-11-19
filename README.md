@@ -119,6 +119,11 @@ its product tabs differently points them at its own, in its `di.xml`:
 The names are `grid`, `item`, `listingControls`, `sidebar`, `productTabs` and `related`; what is not given keeps the
 default (`src/Model/Selectors.php`).
 
+- `grid` and `item` (the listing and each product in it): Sponsored Products in the search results, which go only
+  inside the listing, and the Display positions in or around it.
+- `listingControls`, `sidebar`, `productTabs` and `related`: only the other automatic Display positions. Not needed
+  when those placements are *Manual only* and placed with the **IRIOS Media Display** widget instead.
+
 What is kept hidden while the ads are placed, so the results are not seen jumping, is Luma's too. A theme overrides
 the `results_selector` argument of the `irios.media.anti.flicker` block in its own `catalogsearch_result_index.xml`;
 empty means nothing is hidden and the ads simply appear when they arrive.
