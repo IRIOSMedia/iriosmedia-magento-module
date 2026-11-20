@@ -23,6 +23,15 @@ class Storefront implements ArgumentInterface
 {
     private const PRIVACY_PAGE = 'privacy-policy-cookie-restriction-mode';
 
+    /**
+     * Printed inline in the <head> (queue.phtml): keeps the calls to window.IriosMagento made before the module's
+     * deferred script loads (a consent platform's setConsent(), track(), onReady()), which the script then applies.
+     * Nothing else on the page changes. ES5, no line breaks needed.
+     */
+    public const QUEUE_SCRIPT = <<<'JS'
+(function(w){if(w.IriosMagento){return;}var q=[];function k(n){return function(){q.push([n,Array.prototype.slice.call(arguments)]);};}w.IriosMagento={_queued:true,_queue:q,setConsent:k('setConsent'),track:k('track'),onReady:k('onReady')};})(window);
+JS;
+
     public function __construct(
         private readonly Settings $settings,
         private readonly PageResolver $pageResolver,
@@ -90,6 +99,8 @@ class Storefront implements ArgumentInterface
             'urls' => [
                 'context' => $this->url->getUrl('customer/section/load', ['_query' => ['sections' => 'irios']]),
                 'cards' => $this->url->getUrl('irios/ads/cards'),
+                // Consent withdrawn (Controller\Consent\Revoke)
+                'revoke' => $this->url->getUrl('irios/consent/revoke'),
             ],
         ];
         return (string) json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

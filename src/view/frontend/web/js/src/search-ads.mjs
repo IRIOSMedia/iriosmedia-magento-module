@@ -1,5 +1,6 @@
 import { addLabel, trackAd } from './ad-info.mjs';
 import { cfg, selector } from './config.mjs';
+import { formKey } from './revoke.mjs';
 import { loadLoader } from './scripts.mjs';
 import { adUser } from './session.mjs';
 
@@ -194,11 +195,40 @@ export function insertCards( grid, result ) {
 	placed.forEach( function ( entry ) {
 		placeAt( grid, entry.item, entry.placement.position );
 		addLabel( entry.item, entry.placement.response );
+		syncFormKeys( entry.item );
 		startWidgets( entry.item );
 		trackAd( entry.item, entry.placement.response, 'SEARCH' );
 	} );
 	return placed.length;
 }
+
+/**
+ * The cards' forms carry the form key the store had when it rendered them (GET irios/ads/cards). On the first page
+ * of a visit that request may go out before the theme stores the form_key cookie, and the store then checks a POST
+ * against the cookie: a stale key makes the add to cart fail (Invalid Form Key) without any message. Magento's own
+ * form key provider only updates the fields printed with the page, so the cards' fields take the cookie's key here,
+ * and again when a card's form is sent (the cookie may be set after the cards are inserted).
+ */
+export function syncFormKeys( root ) {
+	var fields = root.querySelectorAll( 'input[name="form_key"]' );
+	if ( ! fields.length ) {
+		return;
+	}
+	var key = formKey();
+	Array.prototype.forEach.call( fields, function ( field ) {
+		field.value = key;
+	} );
+}
+
+// Capture phase: before the theme's own submit handlers (Luma's AJAX add to cart serializes the form)
+document.addEventListener( 'submit', function ( e ) {
+	var form = e.target;
+	if ( form && typeof form.closest === 'function' && form.closest( '.irios-sponsored' ) ) {
+		try {
+			syncFormKeys( form );
+		} catch ( err ) {}
+	}
+}, true );
 
 /** Luma: data-mage-init / x-magento-init of the item (swatches…) and the AJAX add to cart of its form. */
 export function startWidgets( item ) {

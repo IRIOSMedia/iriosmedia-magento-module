@@ -2,7 +2,7 @@
  * IRIOS Media for Magento — the storefront JS (plain script: no RequireJS or Alpine, so it works with Luma and Hyvä).
  *
  * DO NOT EDIT: built from src/view/frontend/web/js/src (npm run build:js). Each part is a module of its own in that
- * folder: config, context, scripts, session, events, sensitive, consent, search-ads, ad-info, live-search, display and push.
+ * folder: config, context, scripts, session, events, sensitive, consent, revoke, search-ads, ad-info, live-search, display and push.
  */
 (function() {
   // src/view/frontend/web/js/src/config.mjs
@@ -19,7 +19,7 @@
     }
   }
   function shouldRun() {
-    return !!cfg && !window.IriosMagento;
+    return !!cfg && (!window.IriosMagento || window.IriosMagento._queued === true);
   }
   function selector(name, fallback) {
     var given = cfg && cfg.selectors && cfg.selectors[name];
@@ -141,7 +141,7 @@
     }
   }
   function enqueue(event) {
-    if (!event || !event.id || state.ready && !state.consent) {
+    if (!event || !event.id || state.ready && !state.consent || Array.isArray(event.products) && !event.products.length) {
       return;
     }
     state.queue.push(event);
@@ -322,6 +322,70 @@
     }
   }
 
+  // src/view/frontend/web/js/src/revoke.mjs
+  var BROWSER_COOKIE = "irs1P";
+  var pending = null;
+  function cookie(name) {
+    var match = new RegExp("(?:^|;\\s*)" + name + "=([^;]*)").exec(document.cookie);
+    return match ? match[1] : null;
+  }
+  function hasBrowserId() {
+    return !!cookie(BROWSER_COOKIE);
+  }
+  function clearBrowserId() {
+    document.cookie = BROWSER_COOKIE + "=; Max-Age=0; path=/";
+  }
+  function formKey() {
+    var key = cookie("form_key");
+    if (key) {
+      return decodeURIComponent(key);
+    }
+    var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    key = "";
+    for (var i = 0; i < 16; i++) {
+      key += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    var secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = "form_key=" + key + "; path=/; SameSite=Strict" + secure;
+    return key;
+  }
+  function post(url, body) {
+    if (window.fetch) {
+      return window.fetch(url, {
+        method: "POST",
+        credentials: "same-origin",
+        keepalive: true,
+        // still sent if the shopper leaves the page
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+        body: body
+      });
+    }
+    if (window.navigator && typeof window.navigator.sendBeacon === "function" && window.navigator.sendBeacon(url, new window.Blob([body], { type: "application/x-www-form-urlencoded" }))) {
+      return new Promise(function(resolve) {
+        window.setTimeout(resolve, 1e3);
+      });
+    }
+    return Promise.resolve();
+  }
+  function revoke() {
+    if (pending) {
+      return pending;
+    }
+    var url = cfg.urls && cfg.urls.revoke;
+    var sent;
+    try {
+      sent = url ? post(url, "form_key=" + encodeURIComponent(formKey())) : Promise.resolve();
+    } catch (e) {
+      sent = Promise.resolve();
+    }
+    pending = Promise.resolve(sent).catch(function() {
+    }).then(function() {
+      clearBrowserId();
+      pending = null;
+    });
+    return pending;
+  }
+
   // src/view/frontend/web/js/src/scripts.mjs
   var scripts = {};
   function loadScript(name) {
@@ -352,14 +416,15 @@
     }).catch(function() {
     });
   }
-  function stop() {
+  function stop(withdrawn) {
     state.uids = [];
     state.queue = [];
     state.trackerReady = false;
     cancelPush();
-    ["irs1P", "irsUserData"].forEach(function(name) {
-      document.cookie = name + "=; Max-Age=0; path=/";
-    });
+    document.cookie = "irsUserData=; Max-Age=0; path=/";
+    if (withdrawn) {
+      revoke();
+    }
     try {
       window.sessionStorage.removeItem(SESSION_KEY);
     } catch (e) {
@@ -523,11 +588,31 @@
     placed.forEach(function(entry) {
       placeAt(grid, entry.item, entry.placement.position);
       addLabel(entry.item, entry.placement.response);
+      syncFormKeys(entry.item);
       startWidgets(entry.item);
       trackAd(entry.item, entry.placement.response, "SEARCH");
     });
     return placed.length;
   }
+  function syncFormKeys(root) {
+    var fields = root.querySelectorAll('input[name="form_key"]');
+    if (!fields.length) {
+      return;
+    }
+    var key = formKey();
+    Array.prototype.forEach.call(fields, function(field) {
+      field.value = key;
+    });
+  }
+  document.addEventListener("submit", function(e) {
+    var form = e.target;
+    if (form && typeof form.closest === "function" && form.closest(".irios-sponsored")) {
+      try {
+        syncFormKeys(form);
+      } catch (err) {
+      }
+    }
+  }, true);
   function startWidgets(item) {
     if (typeof window.require !== "function" || !window.jQuery) {
       return;
@@ -916,7 +1001,7 @@
   // src/view/frontend/web/js/src/context.mjs
   function fetchContext() {
     if (!window.fetch || !cfg.urls || !cfg.urls.context) {
-      return Promise.resolve({ consent: cfg.consentMode === "always", uids: [] });
+      return Promise.resolve({ consent: cfg.consentMode === "always", uids: [], unknown: true });
     }
     return window.fetch(cfg.urls.context, {
       credentials: "same-origin",
@@ -924,9 +1009,9 @@
     }).then(function(r) {
       return r.ok ? r.json() : {};
     }).then(function(sections) {
-      return sections && sections.irios || { consent: false, uids: [] };
+      return sections && sections.irios || { consent: false, uids: [], unknown: true };
     }).catch(function() {
-      return { consent: false, uids: [] };
+      return { consent: false, uids: [], unknown: true };
     });
   }
   function refresh() {
@@ -934,6 +1019,7 @@
   }
   function apply(context) {
     var consent = !!(context && context.consent);
+    var answered = !(context && context.unknown);
     if (context && typeof context.cspNonce === "string") {
       state.cspNonce = context.cspNonce;
     }
@@ -941,7 +1027,9 @@
     if (consent && !state.consent) {
       start();
     } else if (!consent && state.consent) {
-      stop();
+      stop(answered);
+    } else if (!consent && answered && hasBrowserId()) {
+      revoke();
     }
     state.consent = consent;
     var first = !state.ready;
@@ -975,12 +1063,21 @@
 
   // src/view/frontend/web/js/src/consent.mjs
   function setConsent(granted) {
+    if (storeConsent(granted)) {
+      refresh();
+    }
+  }
+  function storeConsent(granted) {
     if (cfg.consentMode !== "external") {
-      return;
+      return false;
     }
     var secure = window.location.protocol === "https:" ? "; Secure" : "";
     document.cookie = cfg.consentCookie + "=" + (granted ? "1" : "0") + "; Max-Age=31536000; path=/; SameSite=Lax" + secure;
-    refresh();
+    return true;
+  }
+  function earlyCalls() {
+    var early = window.IriosMagento;
+    return early && early._queued === true && Array.isArray(early._queue) ? early._queue.slice() : [];
   }
   if (cfg.consentMode === "cookie_restriction" && document.cookie.indexOf("user_allowed_save_cookie=") === -1) {
     watch = window.setInterval(function() {
@@ -1004,11 +1101,11 @@
     return !!liveUnits() && state.ready;
   }
   function takeLiveAds(term) {
-    var pending = live.ads[term] || requestAds(liveUnits(), "SEARCH_BAR", term, "data").catch(function() {
+    var pending2 = live.ads[term] || requestAds(liveUnits(), "SEARCH_BAR", term, "data").catch(function() {
       return null;
     });
     delete live.ads[term];
-    return pending;
+    return pending2;
   }
   function isSearchInput(el) {
     return el instanceof Element && el.matches(SEARCH_INPUT);
@@ -1176,6 +1273,7 @@
 
   // src/view/frontend/web/js/src/index.mjs
   if (shouldRun()) {
+    early = earlyCalls();
     window.IriosMagento = {
       setConsent: setConsent,
       /** Sends a custom event ({id, value} or {id, products}); only with consent */
@@ -1202,6 +1300,21 @@
       }
     };
     setApi(window.IriosMagento);
+    early.forEach(function(call) {
+      if (call && call[0] === "setConsent") {
+        storeConsent(call[1] && call[1][0]);
+      }
+    });
+    early.forEach(function(call) {
+      var fn = call && (call[0] === "track" || call[0] === "onReady") && window.IriosMagento[call[0]];
+      if (fn) {
+        try {
+          fn.apply(null, call[1] || []);
+        } catch (e) {
+        }
+      }
+    });
     refresh();
   }
+  var early;
 })();

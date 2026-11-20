@@ -17,15 +17,18 @@ export function readConfig() {
 	}
 }
 
-/** Nothing runs without the configuration, or if another copy of the script is already running. */
+/**
+ * Nothing runs without the configuration, or if another copy of the script is already running. The inline queue of
+ * early calls (Storefront::QUEUE_SCRIPT) is not a copy: this script takes its place.
+ */
 export function shouldRun() {
-	return !! cfg && ! window.IriosMagento;
+	return !! cfg && ( ! window.IriosMagento || window.IriosMagento._queued === true );
 }
 
 /**
  * Where each thing is in this theme's HTML. The page serves them (Model\Selectors), so a theme changes them in its
- * own di.xml without waiting for a version of the module; the values passed here are the same defaults, kept for a
- * page printed by an older version.
+ * own di.xml without waiting for a version of the module; the values passed here are the same defaults, for a cached
+ * page printed without them.
  */
 export function selector( name, fallback ) {
 	var given = cfg && cfg.selectors && cfg.selectors[ name ];

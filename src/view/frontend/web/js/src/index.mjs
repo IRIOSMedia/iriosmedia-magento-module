@@ -13,7 +13,8 @@
  *   session      the per-tab session id
  *   events       the events of the page and of the cart
  *   sensitive    sensitive categories: no events of their pages, ads there without identifiers
- *   consent      noticing when consent is given or withdrawn
+ *   consent      noticing when consent is given or withdrawn, and the calls made before this script loaded
+ *   revoke       consent withdrawn: the store records it, for IRIOS Media to erase the shopper
  *   search-ads   Sponsored Products in the results
  *   ad-info      the "About this ad" dialog (DSA, art. 26)
  *   live-search  Sponsored Products in the theme's dropdown
@@ -22,7 +23,7 @@
  */
 import { cfg, readyCallbacks, setApi, shouldRun, state } from './config.mjs';
 import { refresh, safe } from './context.mjs';
-import { setConsent } from './consent.mjs';
+import { earlyCalls, setConsent, storeConsent } from './consent.mjs';
 import { track } from './events.mjs';
 import { loadLoader } from './scripts.mjs';
 import { adUser, sessionId } from './session.mjs';
@@ -32,6 +33,8 @@ import { renderDisplay } from './display.mjs';
 import './push.mjs';
 
 if ( shouldRun() ) {
+	// setConsent(), track() and onReady() called before this script loaded (a consent platform in the <head>)
+	var early = earlyCalls();
 	window.IriosMagento = {
 		setConsent: setConsent,
 		/** Sends a custom event ({id, value} or {id, products}); only with consent */
@@ -51,6 +54,23 @@ if ( shouldRun() ) {
 		}
 	};
 	setApi( window.IriosMagento );
+
+	// The last answer of the consent platform before the context is read; the other calls as if made now
+	early.forEach( function ( call ) {
+		if ( call && call[ 0 ] === 'setConsent' ) {
+			storeConsent( call[ 1 ] && call[ 1 ][ 0 ] );
+		}
+	} );
+	early.forEach( function ( call ) {
+		var fn = call && ( call[ 0 ] === 'track' || call[ 0 ] === 'onReady' ) && window.IriosMagento[ call[ 0 ] ];
+		if ( fn ) {
+			try {
+				fn.apply( null, call[ 1 ] || [] );
+			} catch ( e ) {
+				// never break the store
+			}
+		}
+	} );
 
 	refresh();
 }

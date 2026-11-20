@@ -81,6 +81,34 @@ describe("Sponsored Products in the search results", () => {
     expect(document.documentElement.classList.contains("irios-ads-ready")).toBe(true);
   });
 
+  it("the cards' add to cart sends the form key of the cookie, also one stored after the cards are inserted", async () => {
+    // The store rendered the cards with its own key: the first page of a visit, before the theme stored the cookie
+    const stale = (url) => {
+      const body = cards(url);
+      body.html = body.html.replace(/(<form [^>]*>)/g, '$1<input type="hidden" name="form_key" value="RenderedKey00000">');
+      return body;
+    };
+    storefront({ config: { page: SEARCH, sponsored: UNITS }, body: results([1, 2]), ads: () => [productAd(7, 2)], cards: stale });
+    await settle(60);
+
+    const form = document.querySelector(".irios-sponsored form");
+    const cookieKey = /(?:^|;\s*)form_key=([^;]*)/.exec(document.cookie)[1];
+    expect(form.querySelector("[name=form_key]").value).toBe(cookieKey);
+    expect(cookieKey).not.toBe("RenderedKey00000");
+
+    // The theme stores its own key afterwards: the form takes it when it is sent, before the theme's handlers
+    document.cookie = "form_key=ThemeKey00000000; path=/";
+    let sentKey = null;
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sentKey = form.querySelector("[name=form_key]").value;
+    });
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(sentKey).toBe("ThemeKey00000000");
+    // An organic card keeps the page's own key (Magento's form key provider handles it)
+    expect(document.querySelector(".product-item:not(.irios-sponsored) [name=form_key]")).toBeNull();
+  });
+
   it("without consent the auction is contextual", async () => {
     const page = storefront({
       config: { page: SEARCH, sponsored: UNITS },

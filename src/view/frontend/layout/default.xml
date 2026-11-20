@@ -1,6 +1,14 @@
 <?xml version="1.0"?>
 <page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
     <body>
+        <!-- Calls made before the deferred script loads (a consent platform's setConsent()) are kept -->
+        <referenceBlock name="head.additional">
+            <block name="irios.media.queue" template="Irios_Media::queue.phtml">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Irios\Media\ViewModel\Storefront</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
         <referenceContainer name="before.body.end">
             <block name="irios.media.storefront" template="Irios_Media::storefront.phtml">
                 <arguments>

@@ -8,12 +8,28 @@ import { refresh } from './context.mjs';
  * irios_consent cookie (read by the server too, e.g. to keep the IRIOS uid on the order) and applies it.
  */
 export function setConsent( granted ) {
+	if ( storeConsent( granted ) ) {
+		refresh();
+	}
+}
+
+/** Stores the answer in the irios_consent cookie (external mode only); false if it does not apply. */
+export function storeConsent( granted ) {
 	if ( cfg.consentMode !== 'external' ) {
-		return;
+		return false;
 	}
 	var secure = window.location.protocol === 'https:' ? '; Secure' : '';
 	document.cookie = cfg.consentCookie + '=' + ( granted ? '1' : '0' ) + '; Max-Age=31536000; path=/; SameSite=Lax' + secure;
-	refresh();
+	return true;
+}
+
+/**
+ * Calls made before this script loaded, kept by the inline queue the page prints in its <head> (ViewModel
+ * Storefront::QUEUE_SCRIPT): [[name, args]]. Only the queue's own object counts, never another copy of this script.
+ */
+export function earlyCalls() {
+	var early = window.IriosMagento;
+	return early && early._queued === true && Array.isArray( early._queue ) ? early._queue.slice() : [];
 }
 
 // Magento cookie restriction notice: "Allow Cookies" stores the user_allowed_save_cookie cookie (no reload); the

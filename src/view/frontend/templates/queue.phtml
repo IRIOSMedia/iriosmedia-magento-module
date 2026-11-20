@@ -1,0 +1,16 @@
+<?php
+/**
+ * IRIOS Media: a tiny inline script in the <head> that keeps the calls to window.IriosMagento made before the
+ * module's deferred script loads (e.g. a consent platform calling setConsent() early). Through Magento's secure
+ * renderer, so it is allowed by the Content Security Policy. Nothing when the integration is not configured.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer
+ * @var \Irios\Media\ViewModel\Storefront $viewModel
+ */
+$viewModel = $block->getData('view_model');
+if (!$viewModel->isEnabled()) {
+    return;
+}
+?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], \Irios\Media\ViewModel\Storefront::QUEUE_SCRIPT, false) ?>
