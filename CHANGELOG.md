@@ -2,60 +2,66 @@
 
 ## Unreleased
 
-### Added
-
-- Display: new automatic position **Category: top**, right above the products (after the top toolbar), the opposite
-  of "Category: bottom". It is where most retailers place their banners in a listing.
-- **Sensitive categories** (Stores → Configuration → IRIOS Media → Sensitive Categories): health categories whose
-  pages, products and purchases are never tied to the shopper (GDPR, art. 9; Digital Services Act, art. 26.3). A
-  category covers all its subcategories, also the ones created later; a product is sensitive if any of its categories
-  is (a variant, also through its configurable). No events are sent from those pages, cart events go without those
-  products (and are not sent if none is left), the ads there are requested without identifiers (as without consent)
-  and the sync API leaves out the orders with any of those products. What cannot be checked counts as sensitive.
-- "Treat all searches as sensitive" (off by default, per store view): no search events, and the search results and the
-  live search request their ads without identifiers.
-
-### Changed
-
-- Display: "Category: sidebar" is desktop only. A sidebar placement for all devices or for mobile is not saved (on
-  phones the sidebar is far below the products, so the ad would be requested and not seen); one saved for all devices
-  before this version keeps working, on desktop only.
-
-- Display: the "Category: sidebar" placement goes at the end of the sidebar, below the layered navigation, instead of
-  at the top: the filters stay where the shopper expects them.
-
-### Fixed
-
-- Themes other than Luma: where the ads go is overridable from the store's own `di.xml` (`Model\Selectors`), and
-  so is what the anti-flicker hides. Covered by tests of a storefront with no jQuery and no RequireJS, as Hyvä is.
-- The storefront JS is one file per thing it does (`web/js/src`), built into the file Magento serves.
-- Looking for a new version runs on Magento's cron, twice a day, instead of hanging off every admin page load:
-  the first request after the cached answer expired used to wait for GitHub before rendering.
-
+First release.
 
 ### Added
 
-- Configuration in Stores → Configuration → IRIOS Media, per store view, by ad format: Sponsored Products, Display
-  (image and video placements, with the format of each ad unit) and push notifications. Tables validated when saved
-  (also with `bin/magento config:set`).
+- **IRIOS Media admin menu** with four pages: **General** (version, master switch, IRIOS Media domain, Store ID, new
+  version notice, Consent and Privacy), **Sponsored Products**, **Display (Image and Video)** and **Push
+  Notifications**. They are also under the IRIOS Media tab of Stores → Configuration. Settings are per store view and
+  stored at `irios_media/…`; the tables are validated when saved, also with `bin/magento config:set`.
+- One admin permission per page (`Irios_Media::config_general`, `config_sponsored`, `config_display`, `config_push`,
+  under `Irios_Media::config`), so a role can be given only some of them.
 - Page type (`pageType`) of home, search, category, product, cart, checkout and order success pages.
-- Consent: Magento cookie restriction notice, an external consent platform (`window.IriosMagento.setConsent()`) or
-  always. Private content section `irios` with consent and the uids of the logged-in customer.
-- IRIOS Media tracker loaded only with consent; IRIOS Media domain added to the Content Security Policy.
+- Consent from Magento's cookie restriction notice, from an external consent platform
+  (`window.IriosMagento.setConsent()`) or always. Calls to `setConsent()`, `track()` and `onReady()` made before the
+  module's script loads are kept by a small inline queue and applied when it loads. Private content section `irios`
+  with consent and the uids of the logged-in customer.
+- IRIOS Media tracker loaded only with consent; the IRIOS Media domain added to the Content Security Policy.
 - Shopper events: page, category, search, product and variant views, cart changes (wherever they happen), cart view
-  and checkout; uids of logged-in customers (customer ID, email and phone hashes).
-- The IRIOS browser ID is kept on each order placed with consent (`irios_uid`, `irios_consent`) in the module's own
-  table `irios_media_order`.
-- REST API for the IRIOS Media sync service (`/V1/irios-media/orders`, `/V1/irios-media/customers`, ACL resource
-  `Irios_Media::feed`): paid orders and customers with the identifiers already hashed in the store; no access to Sales
-  or Customers is needed.
-- Sponsored Products in the search results, with the theme's own product cards (Luma and Hyvä), the "Sponsored"
+  and checkout; uids of logged-in customers (customer ID, and the SHA-256 of the email and of the phone). An email is
+  hashed only when it has an "@".
+- **Sensitive categories** (IRIOS Media → General → Privacy) for health categories, whose pages, products and
+  purchases are never tied to the shopper (GDPR, art. 9; Digital Services Act, art. 26.3). A category covers all its
+  subcategories, also the ones created later, and a product is sensitive if any of its categories is (a variant, also
+  through its configurable). No events are sent from those pages, cart events go without those products, the ads there
+  are requested without identifiers and the sync API leaves out the orders with any of those products. What cannot be
+  checked counts as sensitive. The cart and the checkout are never sensitive pages.
+- The sensitive categories are chosen in a folding tree of checkboxes, with a one-line summary, a filter by name and
+  the subcategories of a checked category shown as "included by" it.
+- "Treat all searches as sensitive" (per store view): no search events, and the search results and the live search
+  request their ads without identifiers.
+- The IRIOS browser ID and the consent of each order placed from the checkout, in the module's own table
+  `irios_media_order`.
+- Each registered customer's latest answer about consent, in the module's own table `irios_media_customer`: given on
+  the storefront while logged in, withdrawn, or at the checkout of each order.
+- Consent withdrawals: the storefront posts the withdrawal to the store (`irios/consent/revoke`) before it clears the
+  IRIOS cookies, and the store records it in its own table `irios_media_revocation` (the IRIOS browser ID and, for a
+  logged-in customer, their hashed identifiers), once per withdrawal. A daily cron job,
+  `irios_media_purge_revocations`, deletes the withdrawals the storefront has not sent for 90 days.
+- REST API for the IRIOS Media sync service (ACL resource `Irios_Media::feed`, no access to Sales or Customers
+  needed), with the identifiers already hashed in the store:
+  - `GET /V1/irios-media/orders` and `/V1/irios-media/orders/:id`: paid orders, with their amounts with and without
+    tax and their lines;
+  - `GET /V1/irios-media/customers`: registered customers whose latest answer about consent is yes, with or without
+    orders;
+  - `GET /V1/irios-media/revocations`: consent withdrawals, for the sync service to erase the shopper in IRIOS Media;
+  - `GET /V1/irios-media/prices`: the store view's tax settings and the rate of each product tax class, so that
+    prices reach IRIOS Media as shoppers see them in the catalog.
+- **Sponsored Products** in the search results, with the theme's own product cards (Luma and Hyvä), the "Sponsored"
   label and "About this ad"; and in live search dropdowns that list products (at most one, at the top).
-- Display (image and video): placements at the automatic positions of the category and product pages, per device,
-  and the "IRIOS Media Display" widget for the home page, CMS pages and blocks, with its page type.
-- Push notifications: the service worker at `/irios-sw.js`, and the permission asked after a purchase (default) or
-  after a number of pages, only with consent, not again for a number of days; the subscription is cancelled when
-  consent is withdrawn.
-- End-to-end tests (Playwright) with an IRIOS Media simulator.
-- Version: the installed version in the configuration, and a notice in the admin notifications when a newer release
-  is published (checked at most once every 12 hours).
+  Adding a sponsored card to the cart sends the form key of the shopper's form_key cookie, also on the first page of
+  a visit (when the cards may be rendered before the theme stores that cookie).
+- **Display (image and video)**: placements at the automatic positions of the category pages (sidebar, desktop only;
+  top; in grid; bottom) and product pages (before the description; before the related products), per device, and the
+  "IRIOS Media Display" widget for the home page, CMS pages and blocks, with its page type.
+- **Push notifications**: the service worker at `/irios-sw.js`, and the permission asked after a purchase (default)
+  or after a number of pages, only with consent and not on sensitive pages, and not again for a number of days; the
+  subscription is cancelled when consent is withdrawn.
+- Themes other than Luma: where the ads go can be changed from the theme's own `di.xml` (`Model\Selectors`), and so
+  can what the anti-flicker hides. Tested with a storefront with no jQuery and no RequireJS, as Hyvä is.
+- Version: the installed version on the General page, and a notice in the admin notifications when a newer release
+  is published, checked by Magento's cron twice a day (`irios_media_check_for_updates`).
+- Spanish (es_ES) translation of the storefront texts.
+- Installable with Composer from Packagist (`composer require iriosmedia/module-irios-media`) once it is submitted
+  there, from the release zip as an artifact repository, or unzipped in `app/code/Irios/Media`.
