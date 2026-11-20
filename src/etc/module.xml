@@ -16,6 +16,7 @@
             <module name="Magento_AdminNotification"/>
             <module name="Magento_Sales"/>
             <module name="Magento_Quote"/>
+            <module name="Magento_Tax"/>
         </sequence>
     </module>
 </config>

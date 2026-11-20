@@ -8,4 +8,5 @@
         </arguments>
     </type>
     <preference for="Irios\Media\Api\FeedInterface" type="Irios\Media\Model\Feed"/>
+    <preference for="Irios\Media\Api\PricesInterface" type="Irios\Media\Model\Prices"/>
 </config>
