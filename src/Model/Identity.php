@@ -12,7 +12,15 @@ class Identity
 {
     private const BROWSER_PREFIX = 'fc:';
 
-    /** @return list<array{namespace: string, uid: string}> */
+    /** Keys of the uids in the sync API (Api\FeedInterface), by IRIOS Media namespace */
+    public const KEYS = ['CRM' => 'crm', 'EMAIL_SHA_256' => 'email_sha256', 'PHONE_SHA_256' => 'phone_sha256'];
+
+    /**
+     * The email is only hashed when it looks like one (it has an "@"): anything else would be a uid that matches no
+     * shopper.
+     *
+     * @return list<array{namespace: string, uid: string}>
+     */
     public static function uids(?int $customerId, ?string $email, ?string $phoneE164 = null): array
     {
         $uids = [];
@@ -20,13 +28,34 @@ class Identity
             $uids[] = ['namespace' => 'CRM', 'uid' => (string) $customerId];
         }
         $email = mb_strtolower(trim((string) $email), 'UTF-8');
-        if ($email !== '') {
+        if ($email !== '' && str_contains($email, '@')) {
             $uids[] = ['namespace' => 'EMAIL_SHA_256', 'uid' => hash('sha256', $email)];
         }
         if ($phoneE164 !== null && preg_match('/^\+[1-9][0-9]{7,14}$/', $phoneE164) === 1) {
             $uids[] = ['namespace' => 'PHONE_SHA_256', 'uid' => hash('sha256', $phoneE164)];
         }
         return $uids;
+    }
+
+    /**
+     * uids as the sync API serves them: {crm?, email_sha256?, phone_sha256?, browser_id?}. The browser id is the UUID of
+     * the irs1P cookie (browserUid), left out unless it is one.
+     *
+     * @param list<array{namespace: string, uid: string}> $uids
+     * @return array<string, string>
+     */
+    public static function keyed(array $uids, mixed $browserId = null): array
+    {
+        $keyed = [];
+        foreach ($uids as $uid) {
+            if (isset(self::KEYS[$uid['namespace']])) {
+                $keyed[self::KEYS[$uid['namespace']]] = $uid['uid'];
+            }
+        }
+        if (is_string($browserId) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $browserId) === 1) {
+            $keyed['browser_id'] = $browserId;
+        }
+        return $keyed;
     }
 
     /**

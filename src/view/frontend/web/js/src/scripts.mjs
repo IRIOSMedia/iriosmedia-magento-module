@@ -1,6 +1,7 @@
 import { SESSION_KEY, cfg, state } from './config.mjs';
 import { flush } from './events.mjs';
 import { cancelPush } from './push.mjs';
+import { revoke } from './revoke.mjs';
 
 // ---- IRIOS scripts -------------------------------------------------------------------------------------------
 
@@ -34,19 +35,22 @@ export function start() {
 	} ).catch( function () {} );
 }
 
-/** Consent withdrawn: forget the visitor (IRIOS cookies and the session id). */
-export function stop() {
+/**
+ * No consent any more: forget the visitor (IRIOS cookies and the session id). withdrawn: the shopper withdrew it (a
+ * real answer of the store, not a failed request), so the store records the revocation before irs1P is cleared.
+ */
+export function stop( withdrawn ) {
 	state.uids = [];
 	state.queue = [];
 	state.trackerReady = false;
 	cancelPush();
-	[ 'irs1P', 'irsUserData' ].forEach( function ( name ) {
-		document.cookie = name + '=; Max-Age=0; path=/';
-	} );
+	document.cookie = 'irsUserData=; Max-Age=0; path=/';
+	if ( withdrawn ) {
+		revoke();
+	}
 	try {
 		window.sessionStorage.removeItem( SESSION_KEY );
 	} catch ( e ) {
 		// no storage
 	}
 }
-

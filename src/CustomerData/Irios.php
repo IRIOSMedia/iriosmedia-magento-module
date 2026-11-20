@@ -5,19 +5,19 @@ namespace Irios\Media\CustomerData;
 
 use Irios\Media\Model\Consent;
 use Irios\Media\Model\CspNonce;
-use Irios\Media\Model\Identity;
+use Irios\Media\Model\CustomerConsent;
+use Irios\Media\Model\CustomerUids;
 use Irios\Media\Model\PendingEvents;
 use Irios\Media\Model\Settings;
-use Magento\Customer\Api\AddressRepositoryInterface;
 use Magento\Customer\CustomerData\SectionSourceInterface;
 use Magento\Customer\Model\Session as CustomerSession;
-use Magento\Framework\App\Config\ScopeConfigInterface;
-use Magento\Store\Model\ScopeInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * Private content section `irios` (customer/section/load/?sections=irios): what cached pages cannot carry because it
  * depends on the visitor: whether there is consent and, with it, the uids of the logged-in customer and the cart
- * events waiting to be sent (PendingEvents).
+ * events waiting to be sent (PendingEvents). A logged-in customer with consent has "yes" as their last answer
+ * (CustomerConsent).
  */
 class Irios implements SectionSourceInterface
 {
@@ -26,9 +26,10 @@ class Irios implements SectionSourceInterface
         private readonly Consent $consent,
         private readonly CustomerSession $customerSession,
         private readonly PendingEvents $pending,
-        private readonly AddressRepositoryInterface $addresses,
-        private readonly ScopeConfigInterface $scopeConfig,
-        private readonly CspNonce $cspNonce
+        private readonly CustomerUids $customerUids,
+        private readonly CspNonce $cspNonce,
+        private readonly CustomerConsent $customerConsent,
+        private readonly LoggerInterface $logger
     ) {
     }
 
@@ -42,7 +43,12 @@ class Irios implements SectionSourceInterface
         $uids = [];
         if ($this->customerSession->isLoggedIn()) {
             $customer = $this->customerSession->getCustomerData();
-            $uids = Identity::uids((int) $customer->getId(), (string) $customer->getEmail(), $this->phone($customer));
+            $uids = $this->customerUids->of($customer);
+            try {
+                $this->customerConsent->remember((int) $customer->getId(), true, CustomerConsent::SOURCE_STOREFRONT);
+            } catch (\Throwable $e) {
+                $this->logger->error('IRIOS Media: the customer\'s consent could not be kept: ' . $e->getMessage());
+            }
         }
         return [
             'consent' => true,
@@ -50,22 +56,5 @@ class Irios implements SectionSourceInterface
             'events' => $this->pending->forBrowser(),
             'cspNonce' => $nonce,
         ];
-    }
-
-    /** Phone of the default billing address in E.164 (its country, else the store's). */
-    private function phone(\Magento\Customer\Api\Data\CustomerInterface $customer): ?string
-    {
-        try {
-            $id = $customer->getDefaultBilling();
-            if (!$id) {
-                return null;
-            }
-            $address = $this->addresses->getById((int) $id);
-            $country = $address->getCountryId()
-                ?: (string) $this->scopeConfig->getValue('general/country/default', ScopeInterface::SCOPE_STORE);
-            return Identity::e164($address->getTelephone(), $country);
-        } catch (\Throwable) {
-            return null;
-        }
     }
 }

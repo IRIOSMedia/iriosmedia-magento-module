@@ -10,5 +10,39 @@
             "PRIMARY": true,
             "IRIOS_MEDIA_ORDER_ORDER_ID_SALES_ORDER_ENTITY_ID": true
         }
+    },
+    "irios_media_customer": {
+        "column": {
+            "customer_id": true,
+            "consent": true,
+            "source": true,
+            "updated_at": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "IRIOS_MEDIA_CUSTOMER_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID": true
+        }
+    },
+    "irios_media_revocation": {
+        "column": {
+            "revocation_id": true,
+            "revoked_at": true,
+            "store_id": true,
+            "customer_id": true,
+            "crm": true,
+            "email_sha256": true,
+            "phone_sha256": true,
+            "browser_id": true,
+            "last_requested_at": true
+        },
+        "index": {
+            "IRIOS_MEDIA_REVOCATION_REVOKED_AT_REVOCATION_ID": true,
+            "IRIOS_MEDIA_REVOCATION_STORE_ID_CUSTOMER_ID": true,
+            "IRIOS_MEDIA_REVOCATION_BROWSER_ID": true,
+            "IRIOS_MEDIA_REVOCATION_LAST_REQUESTED_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
     }
 }

@@ -203,7 +203,111 @@ class FeedTest extends TestCase
             'quantity' => 2,
             'price' => '20.00',
             'price_after_discounts' => '15.00',
+            'price_excl_tax' => '0.00',
+            'price_incl_tax' => '20.00',
+            'row_total_excl_tax' => '0.00',
+            'row_total_incl_tax' => '40.00',
+            'row_discount_excl_tax' => '10.00',
+            'row_tax' => '0.00',
         ], $line);
+    }
+
+    /**
+     * 21 % VAT, prices with tax, a 10 % discount applied on prices including tax: Magento keeps the discount with its
+     * tax (12.10) and that tax apart (2.10). The line gives its amounts with and without tax.
+     */
+    public function testALineCarriesItsAmountsWithAndWithoutTax(): void
+    {
+        $line = $this->orderData(true, [], [$this->item([
+            'getQtyOrdered' => 1.0,
+            'getProductId' => 12,
+            'getProductType' => 'simple',
+            'getSku' => 'MH01',
+            'getPrice' => 100.0,
+            'getPriceInclTax' => 121.0,
+            'getRowTotal' => 100.0,
+            'getRowTotalInclTax' => 121.0,
+            'getDiscountAmount' => 12.1,
+            'getDiscountTaxCompensationAmount' => 2.1,
+            'getTaxAmount' => 18.9,
+        ])])['items'][0];
+
+        $this->assertSame('100.00', $line['price_excl_tax']);
+        $this->assertSame('121.00', $line['price_incl_tax']);
+        $this->assertSame('100.00', $line['row_total_excl_tax']);
+        $this->assertSame('121.00', $line['row_total_incl_tax']);
+        $this->assertSame('10.00', $line['row_discount_excl_tax']);
+        $this->assertSame('18.90', $line['row_tax']);
+    }
+
+    /**
+     * The amounts IRIOS Media asks for, all without tax but the tax: subtotal - discount + shipping + tax = total,
+     * whether the store applies discounts on prices with or without tax.
+     *
+     * @dataProvider discountModes
+     */
+    public function testTheOrderAmountsWithoutTaxAddUpToTheTotal(array $amounts, string $discountExclTax): void
+    {
+        $data = $this->orderData(true, $amounts + [
+            'subtotal' => 100.0,
+            'subtotal_incl_tax' => 121.0,
+            'shipping_amount' => 5.0,
+            'shipping_tax_amount' => 1.05,
+            'shipping_incl_tax' => 6.05,
+        ]);
+
+        $this->assertSame('100.00', $data['subtotal_excl_tax']);
+        $this->assertSame('121.00', $data['subtotal_incl_tax']);
+        $this->assertSame('5.00', $data['shipping_excl_tax']);
+        $this->assertSame('1.05', $data['shipping_tax']);
+        $this->assertSame('6.05', $data['shipping']);
+        $this->assertSame($discountExclTax, $data['discount_excl_tax']);
+        $this->assertSame(
+            $data['total'],
+            number_format(
+                (float) $data['subtotal_excl_tax'] - (float) $data['discount_excl_tax']
+                + (float) $data['shipping_excl_tax'] + (float) $data['tax'],
+                2,
+                '.',
+                ''
+            )
+        );
+    }
+
+    public static function discountModes(): array
+    {
+        return [
+            // 10 % of 121 with tax: 12.10, of which 2.10 is tax; tax 18.90 + 1.05; 100 + 5 + 19.95 + 2.10 - 12.10
+            'discount on prices including tax' => [
+                ['discount_amount' => -12.1, 'discount_tax_compensation_amount' => 2.1, 'tax_amount' => 19.95, 'grand_total' => 114.95],
+                '10.00',
+            ],
+            // 10 % of 100 without tax; tax 18.90 + 1.05; 100 + 5 + 19.95 - 10
+            'discount on prices excluding tax' => [
+                ['discount_amount' => -10.0, 'discount_tax_compensation_amount' => 0, 'tax_amount' => 19.95, 'grand_total' => 114.95],
+                '10.00',
+            ],
+            // A free-shipping discount on shipping with tax: its tax is kept apart too
+            'discount on shipping including tax' => [
+                [
+                    'discount_amount' => -6.05, 'discount_tax_compensation_amount' => 0,
+                    'shipping_discount_tax_compensation_amount' => 1.05, 'tax_amount' => 21.0, 'grand_total' => 121.0,
+                ],
+                '5.00',
+            ],
+        ];
+    }
+
+    /** The fields the sync service already reads stay as they were. */
+    public function testTheExistingAmountsAreKept(): void
+    {
+        $data = $this->orderData(true, ['discount_amount' => -12.1, 'discount_tax_compensation_amount' => 2.1]);
+
+        $this->assertSame('12.10', $data['discount']);
+        $this->assertSame('41.24', $data['subtotal']);
+        $this->assertSame('4.13', $data['shipping']);
+        $this->assertSame('8.66', $data['tax']);
+        $this->assertSame('49.90', $data['total']);
     }
 
     /** IRIOS Media counts the variant that was bought, not the configurable that was clicked. */

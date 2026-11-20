@@ -26,28 +26,4 @@ class OrderAttribution
             ['irios_uid', 'irios_consent']
         );
     }
-
-    /**
-     * @param int[] $orderIds
-     * @return array<int, array{uid: ?string, consent: bool}> by order ID; orders without a row are left out
-     */
-    public function load(array $orderIds): array
-    {
-        $orderIds = array_values(array_unique(array_filter(array_map('intval', $orderIds))));
-        if ($orderIds === []) {
-            return [];
-        }
-        $connection = $this->resource->getConnection('sales');
-        $select = $connection->select()
-            ->from($this->resource->getTableName(self::TABLE, 'sales'), ['order_id', 'irios_uid', 'irios_consent'])
-            ->where('order_id IN (?)', $orderIds);
-        $rows = [];
-        foreach ($connection->fetchAll($select) as $row) {
-            $rows[(int) $row['order_id']] = [
-                'uid' => $row['irios_uid'] !== null ? (string) $row['irios_uid'] : null,
-                'consent' => (bool) $row['irios_consent'],
-            ];
-        }
-        return $rows;
-    }
 }

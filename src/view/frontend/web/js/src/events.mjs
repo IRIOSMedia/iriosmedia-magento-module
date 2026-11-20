@@ -51,9 +51,13 @@ export function track( event ) {
 	}
 }
 
-/** Cart events from the session go as they come: the server already left the sensitive products out. */
+/**
+ * Cart events from the session go as they come, also on a sensitive page: the server already left the sensitive
+ * products out (and an event with no product left is not sent).
+ */
 export function enqueue( event ) {
-	if ( ! event || ! event.id || ( state.ready && ! state.consent ) ) {
+	if ( ! event || ! event.id || ( state.ready && ! state.consent )
+		|| ( Array.isArray( event.products ) && ! event.products.length ) ) {
 		return;
 	}
 	state.queue.push( event );

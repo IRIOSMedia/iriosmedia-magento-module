@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Irios\Media\Test\Unit\Observer;
 
 use Irios\Media\Model\Consent;
+use Irios\Media\Model\CustomerConsent;
 use Irios\Media\Model\OrderAttribution;
 use Irios\Media\Model\Settings;
 use Irios\Media\Observer\OrderPlaced;
@@ -20,13 +21,19 @@ class OrderAttributionTest extends TestCase
 {
     private const UID = '3f2b1c9e-8a7d-4e6f-9b0a-1c2d3e4f5a6b';
 
+    /** @var array */
     private array $saved = [];
 
-    private function order(): Order
+    /** @var array Customers' answers kept: [customer ID, consent, source] */
+    private array $answers = [];
+
+    private function order(?int $customerId = null): Order
     {
         $order = $this->getMockBuilder(Order::class)->disableOriginalConstructor()
             ->onlyMethods(['getStoreId', 'getEntityId'])->getMock();
         $order->method('getStoreId')->willReturn(1);
+        $order->setData('customer_id', $customerId);
+        $order->setData('customer_is_guest', $customerId === null ? 1 : 0);
         return $order;
     }
 
@@ -48,7 +55,11 @@ class OrderAttributionTest extends TestCase
         $attribution->method('save')->willReturnCallback(function (int $id, bool $consent, ?string $uid) {
             $this->saved[] = [$id, $consent, $uid];
         });
-        (new OrderSaved($attribution, new NullLogger()))
+        $customerConsent = $this->createMock(CustomerConsent::class);
+        $customerConsent->method('remember')->willReturnCallback(function (int $id, bool $consent, string $source) {
+            $this->answers[] = [$id, $consent, $source];
+        });
+        (new OrderSaved($attribution, $customerConsent, new NullLogger()))
             ->execute(new Observer(['event' => new DataObject(['order' => $order])]));
     }
 
@@ -79,5 +90,21 @@ class OrderAttributionTest extends TestCase
         $this->save($order);
         $this->save($this->order());
         $this->assertSame([], $this->saved);
+    }
+
+    /** A registered customer's order: its answer becomes the customer's last answer; a guest's order has no customer. */
+    public function testTheOrderOfACustomerIsTheirLastAnswer(): void
+    {
+        $order = $this->order(5);
+        $order->method('getEntityId')->willReturn(10);
+        $this->place($order, false, null);
+        $this->save($order);
+
+        $guest = $this->order();
+        $guest->method('getEntityId')->willReturn(11);
+        $this->place($guest, true, null);
+        $this->save($guest);
+
+        $this->assertSame([[5, false, CustomerConsent::SOURCE_ORDER]], $this->answers);
     }
 }

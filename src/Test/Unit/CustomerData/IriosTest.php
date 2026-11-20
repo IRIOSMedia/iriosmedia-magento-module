@@ -6,6 +6,8 @@ namespace Irios\Media\Test\Unit\CustomerData;
 use Irios\Media\CustomerData\Irios;
 use Irios\Media\Model\Consent;
 use Irios\Media\Model\CspNonce;
+use Irios\Media\Model\CustomerConsent;
+use Irios\Media\Model\CustomerUids;
 use Irios\Media\Model\PendingEvents;
 use Irios\Media\Model\Settings;
 use Magento\Customer\Api\AddressRepositoryInterface;
@@ -15,6 +17,7 @@ use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 
 /**
  * The private content section: everything a cached page cannot carry. The nonce travels here because it is valid for
@@ -23,6 +26,18 @@ use PHPUnit\Framework\TestCase;
 class IriosTest extends TestCase
 {
     private const EVENTS = [['key' => 'a1b2', 'id' => 'add-to-cart', 'products' => [['id' => '12', 'quantity' => 1]]]];
+
+    /** @var array Answers kept with CustomerConsent::remember: [customer ID, consent, source] */
+    private array $remembered = [];
+
+    private function customerConsent(): CustomerConsent
+    {
+        $customerConsent = $this->createMock(CustomerConsent::class);
+        $customerConsent->method('remember')->willReturnCallback(function (int $id, bool $consent, string $source) {
+            $this->remembered[] = [$id, $consent, $source];
+        });
+        return $customerConsent;
+    }
 
     /**
      * @param array{configured?: bool, consent?: bool, customer?: ?CustomerInterface, phone?: ?string,
@@ -55,7 +70,16 @@ class IriosTest extends TestCase
         $cspNonce = $this->createMock(CspNonce::class);
         $cspNonce->method('value')->willReturn(array_key_exists('nonce', $store) ? $store['nonce'] : 'bm9uY2U');
 
-        return (new Irios($settings, $consent, $session, $pending, $addresses, $scopeConfig, $cspNonce))->getSectionData();
+        return (new Irios(
+            $settings,
+            $consent,
+            $session,
+            $pending,
+            new CustomerUids($addresses, $scopeConfig),
+            $cspNonce,
+            $this->customerConsent(),
+            new NullLogger()
+        ))->getSectionData();
     }
 
     private function customer(?string $billingId = '3'): CustomerInterface
@@ -159,11 +183,40 @@ class IriosTest extends TestCase
             $consent,
             $session,
             $pending,
-            $addresses,
-            $this->createMock(ScopeConfigInterface::class),
-            $cspNonce
+            new CustomerUids($addresses, $this->createMock(ScopeConfigInterface::class)),
+            $cspNonce,
+            $this->customerConsent(),
+            new NullLogger()
         ))->getSectionData();
 
         $this->assertSame(['CRM', 'EMAIL_SHA_256'], array_column($section['uids'], 'namespace'));
+    }
+
+    /** A logged-in customer with consent: "yes" is their last answer, which sends them to IRIOS Media as a customer. */
+    public function testALoggedInCustomerWithConsentHasYesAsTheirLastAnswer(): void
+    {
+        $this->section(['customer' => $this->customer()]);
+
+        $this->assertSame([[7, true, CustomerConsent::SOURCE_STOREFRONT]], $this->remembered);
+    }
+
+    /** No consent in the section is not an answer: only a revocation or an order says "no". */
+    public function testNoAnswerIsKeptWithoutConsentOrForAGuest(): void
+    {
+        $this->section(['customer' => $this->customer(), 'consent' => false]);
+        $this->section([]);
+
+        $this->assertSame([], $this->remembered);
+    }
+
+    /** An email that is not one (no "@") gives no uid. */
+    public function testAnEmailWithoutAtSignIsNotHashed(): void
+    {
+        $customer = $this->createMock(CustomerInterface::class);
+        $customer->method('getId')->willReturn(7);
+        $customer->method('getEmail')->willReturn('not-an-email');
+        $customer->method('getDefaultBilling')->willReturn(null);
+
+        $this->assertSame([['namespace' => 'CRM', 'uid' => '7']], $this->section(['customer' => $customer])['uids']);
     }
 }

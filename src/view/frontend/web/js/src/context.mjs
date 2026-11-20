@@ -2,22 +2,24 @@ import { cfg, readyCallbacks, state } from './config.mjs';
 import { renderDisplay } from './display.mjs';
 import { flush, pageEvents, pendingEvents, track } from './events.mjs';
 import { pushOnPage } from './push.mjs';
+import { hasBrowserId, revoke } from './revoke.mjs';
 import { start, stop } from './scripts.mjs';
 import { renderSearchAds } from './search-ads.mjs';
 
 // ---- Context (consent and uids) ------------------------------------------------------------------------------
 
+/** The `irios` section. unknown: no answer from the store (no fetch, a failed request), so nothing is withdrawn. */
 export function fetchContext() {
 	if ( ! window.fetch || ! cfg.urls || ! cfg.urls.context ) {
-		return Promise.resolve( { consent: cfg.consentMode === 'always', uids: [] } );
+		return Promise.resolve( { consent: cfg.consentMode === 'always', uids: [], unknown: true } );
 	}
 	return window.fetch( cfg.urls.context, {
 		credentials: 'same-origin',
 		headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
 	} )
 		.then( function ( r ) { return r.ok ? r.json() : {}; } )
-		.then( function ( sections ) { return ( sections && sections.irios ) || { consent: false, uids: [] }; } )
-		.catch( function () { return { consent: false, uids: [] }; } );
+		.then( function ( sections ) { return ( sections && sections.irios ) || { consent: false, uids: [], unknown: true }; } )
+		.catch( function () { return { consent: false, uids: [], unknown: true }; } );
 }
 
 export function refresh() {
@@ -27,6 +29,7 @@ export function refresh() {
 /** Applies the `irios` section (from our own request, or from the theme's private content reload). */
 export function apply( context ) {
 	var consent = !! ( context && context.consent );
+	var answered = ! ( context && context.unknown );
 	if ( context && typeof context.cspNonce === 'string' ) {
 		state.cspNonce = context.cspNonce;
 	}
@@ -34,7 +37,10 @@ export function apply( context ) {
 	if ( consent && ! state.consent ) {
 		start();
 	} else if ( ! consent && state.consent ) {
-		stop();
+		stop( answered );
+	} else if ( ! consent && answered && hasBrowserId() ) {
+		// A withdrawal whose revocation did not finish (the shopper left the page): sent again
+		revoke();
 	}
 	state.consent = consent;
 	var first = ! state.ready;

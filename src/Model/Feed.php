@@ -79,28 +79,19 @@ class Feed implements FeedInterface
         $limit = $this->limit($limit);
         $connection = $this->resource->getConnection();
         $store = $this->storeManager->getStore();
-        $changed = 'GREATEST(c.updated_at, MAX(o.created_at))';
+        // When the answer turns yes the customer counts as changed, so the incremental feed picks them up even
+        // without any order. A customer with no answer of their own changes only with their account.
+        $changed = 'GREATEST(c.updated_at, COALESCE(ic.updated_at, c.updated_at))';
         $select = $connection->select()
             ->from(['c' => $this->resource->getTableName('customer_entity')], ['entity_id', 'created_at'])
-            ->join(['o' => $this->resource->getTableName('sales_order')], 'o.customer_id = c.entity_id', [])
-            ->join(['io' => $this->resource->getTableName(OrderAttribution::TABLE)],
-                'io.order_id = o.entity_id AND io.irios_consent = 1', [])
+            ->joinLeft(['ic' => $this->resource->getTableName(CustomerConsent::TABLE)], 'ic.customer_id = c.entity_id', [])
             ->columns(['changed_at' => new \Zend_Db_Expr($changed)])
             ->where('c.website_id = ?', (int) $store->getWebsiteId())
-            ->where('o.store_id = ?', (int) $store->getId())
-            // The same orders as orders(): a cancelled order does not make a customer of IRIOS Media
-            ->where('o.state IN (?)', self::PAID_STATES)
-            ->group('c.entity_id')
+            // The customer's last answer is yes; no order needed
+            ->where('COALESCE(ic.consent, (' . $this->lastOrderConsent() . ')) = 1')
             ->order(['changed_at ASC', 'c.entity_id ASC'])
             ->limit($limit + 1);
-        [$since, $afterId] = $this->position($updatedSince, $cursor);
-        if ($since !== null) {
-            $select->having(
-                $connection->quoteInto("$changed > ?", $since) . ' OR ('
-                . $connection->quoteInto("$changed = ?", $since) . ' AND '
-                . $connection->quoteInto('c.entity_id > ?', $afterId) . ')'
-            );
-        }
+        $this->after($select, $changed, 'c.entity_id', $updatedSince, $cursor);
         $rows = $connection->fetchAll($select);
         $page = array_slice($rows, 0, $limit);
         $data = [];
@@ -132,6 +123,67 @@ class Feed implements FeedInterface
         $last = end($page);
         return $this->page($data, count($rows) > $limit && $last
             ? $this->cursor((string) $last['changed_at'], (int) $last['entity_id']) : null);
+    }
+
+    /** @inheritdoc */
+    public function revocations(?string $updatedSince = null, ?string $cursor = null, int $limit = 100)
+    {
+        $limit = $this->limit($limit);
+        $connection = $this->resource->getConnection();
+        $select = $connection->select()
+            ->from(
+                ['r' => $this->resource->getTableName(Revocations::TABLE)],
+                ['revocation_id', 'revoked_at', 'crm', 'email_sha256', 'phone_sha256', 'browser_id']
+            )
+            // Withdrawn in any store view of this website: the shopper is erased wherever IRIOS Media has them
+            ->join(['s' => $this->resource->getTableName('store')], 's.store_id = r.store_id', [])
+            ->where('s.website_id = ?', (int) $this->storeManager->getStore()->getWebsiteId())
+            ->order(['r.revoked_at ASC', 'r.revocation_id ASC'])
+            ->limit($limit + 1);
+        $this->after($select, 'r.revoked_at', 'r.revocation_id', $updatedSince, $cursor);
+        $rows = $connection->fetchAll($select);
+        $page = array_slice($rows, 0, $limit);
+        $data = [];
+        foreach ($page as $row) {
+            $data[] = [
+                'id' => (string) $row['revocation_id'],
+                'revoked_at' => $this->iso((string) $row['revoked_at']),
+                'uids' => self::revocationUids($row),
+            ];
+        }
+        $last = end($page);
+        return $this->page($data, count($rows) > $limit && $last
+            ? $this->cursor((string) $last['revoked_at'], (int) $last['revocation_id']) : null);
+    }
+
+    /**
+     * The uids of a revocation row, only the ones it has: {crm?, email_sha256?, phone_sha256?, browser_id?}.
+     *
+     * @return array<string, string>
+     */
+    public static function revocationUids(array $row): array
+    {
+        $uids = [];
+        foreach (['crm', 'email_sha256', 'phone_sha256', 'browser_id'] as $key) {
+            if (isset($row[$key]) && $row[$key] !== '') {
+                $uids[$key] = (string) $row[$key];
+            }
+        }
+        return $uids;
+    }
+
+    /**
+     * The consent of the customer's most recent order (c.entity_id), for a customer with no answer of their own
+     * (CustomerConsent).
+     */
+    private function lastOrderConsent(): string
+    {
+        return (string) $this->resource->getConnection()->select()
+            ->from(['lo' => $this->resource->getTableName('sales_order')], [])
+            ->join(['lio' => $this->resource->getTableName(OrderAttribution::TABLE)], 'lio.order_id = lo.entity_id', ['irios_consent'])
+            ->where('lo.customer_id = c.entity_id')
+            ->order(['lo.created_at DESC', 'lo.entity_id DESC'])
+            ->limit(1);
     }
 
     /**
@@ -231,6 +283,15 @@ class Feed implements FeedInterface
             'tax' => $this->money($o->getTaxAmount()),
             'shipping' => $this->money($o->getShippingInclTax()),
             'discount' => $this->money(abs((float) $o->getDiscountAmount())),
+            // The same amounts split as IRIOS Media wants them: tax-free, with all the tax in `tax`
+            'subtotal_excl_tax' => $this->money($o->getSubtotal()),
+            'subtotal_incl_tax' => $this->money($o->getSubtotalInclTax()),
+            'shipping_excl_tax' => $this->money($o->getShippingAmount()),
+            'shipping_tax' => $this->money($o->getShippingTaxAmount()),
+            'discount_excl_tax' => $this->money($this->withoutTax(
+                (float) $o->getDiscountAmount(),
+                (float) $o->getDiscountTaxCompensationAmount() + (float) $o->getShippingDiscountTaxCompensationAmount()
+            )),
             'items' => $items,
         ];
     }
@@ -264,7 +325,28 @@ class Feed implements FeedInterface
             'quantity' => (int) round($qty),
             'price' => $this->money($item->getPriceInclTax()),
             'price_after_discounts' => $this->money($afterDiscounts / $qty),
+            'price_excl_tax' => $this->money($item->getPrice()),
+            'price_incl_tax' => $this->money($item->getPriceInclTax()),
+            'row_total_excl_tax' => $this->money($item->getRowTotal()),
+            'row_total_incl_tax' => $this->money($rowTotal),
+            'row_discount_excl_tax' => $this->money($this->withoutTax(
+                (float) $item->getDiscountAmount(),
+                (float) $item->getDiscountTaxCompensationAmount()
+            )),
+            'row_tax' => $this->money($item->getTaxAmount()),
         ];
+    }
+
+    /**
+     * A discount without its tax, as a positive amount. When the store applies discounts on prices including tax
+     * (Stores → Configuration → Sales → Tax → Calculation Settings), Magento's discount amount includes tax, and that
+     * tax is kept apart as the discount tax compensation; otherwise the compensation is 0. Either way, the discount
+     * without tax is the discount minus its compensation: subtotal + shipping - discount + tax = grand total, all
+     * without tax but the tax.
+     */
+    private function withoutTax(float $discount, float $compensation): float
+    {
+        return max(0.0, round(abs($discount) - abs($compensation), 4));
     }
 
     /**
@@ -276,15 +358,7 @@ class Feed implements FeedInterface
     private function uids(?int $customerId, ?string $email, ?string $phone, ?string $country, mixed $browserId): array
     {
         $country = $country ?: (string) $this->scopeConfig->getValue('general/country/default', ScopeInterface::SCOPE_STORE);
-        $keys = ['CRM' => 'crm', 'EMAIL_SHA_256' => 'email_sha256', 'PHONE_SHA_256' => 'phone_sha256'];
-        $uids = [];
-        foreach (Identity::uids($customerId ?: null, $email, Identity::e164($phone, $country)) as $uid) {
-            $uids[$keys[$uid['namespace']]] = $uid['uid'];
-        }
-        if (is_string($browserId) && preg_match('/^[0-9a-f-]{36}$/', $browserId) === 1) {
-            $uids['browser_id'] = $browserId;
-        }
-        return $uids;
+        return Identity::keyed(Identity::uids($customerId ?: null, $email, Identity::e164($phone, $country)), $browserId);
     }
 
     /**

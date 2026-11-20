@@ -1,13 +1,18 @@
 <?xml version="1.0"?>
 <!--
-  Looking for a new version of the module. It used to hang off every admin page load, so the first request after the
-  cached answer expired paid the wait for GitHub; now it runs on its own, twice a day. The admin only reads what the
-  last run left.
+  irios_media_check_for_updates: looks for a new version of the module twice a day, so no admin page ever waits for
+  GitHub. The admin only reads what the last run left.
+
+  irios_media_purge_revocations: deletes the consent revocations older than 90 days, once a day. The sync service
+  reads them every few minutes, so the table is a mailbox, not an archive.
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Module/etc/crontab.xsd">
     <group id="default">
         <job name="irios_media_check_for_updates" instance="Irios\Media\Cron\CheckForUpdates" method="execute">
             <schedule>0 */12 * * *</schedule>
+        </job>
+        <job name="irios_media_purge_revocations" instance="Irios\Media\Cron\PurgeRevocations" method="execute">
+            <schedule>17 3 * * *</schedule>
         </job>
     </group>
 </config>

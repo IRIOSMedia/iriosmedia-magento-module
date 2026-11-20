@@ -118,7 +118,7 @@ export function productAd(adUnitId, productId, position = 0, extra = {}) {
   };
 }
 
-export function storefront({ config, context = { consent: false, uids: [] }, body = "", ads = () => [], cards = () => ({ cards: [] }) }) {
+export function storefront({ config, context = { consent: false, uids: [] }, body = "", ads = () => [], cards = () => ({ cards: [] }), before }) {
   document.head.innerHTML = "";
   document.body.innerHTML = body;
   window.sessionStorage.clear();
@@ -138,7 +138,13 @@ export function storefront({ config, context = { consent: false, uids: [] }, bod
   const tracked = [];
   fakeScripts(sent, auctions, tracked, ads);
   const requests = [];
-  window.fetch = vi.fn((url) => {
+  // POSTs (the consent revocation), with the cookies the browser had when each one was sent
+  const posts = [];
+  window.fetch = vi.fn((url, options = {}) => {
+    if (options.method === "POST") {
+      posts.push({ url, body: options.body, keepalive: options.keepalive, cookies: document.cookie });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ recorded: true }) });
+    }
     requests.push(url);
     if (String(url).indexOf("/irios/ads/cards") !== -1) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve(cards(new URL(url, "http://shop.test"))) });
@@ -155,13 +161,18 @@ export function storefront({ config, context = { consent: false, uids: [] }, bod
     consentMode: "cookie_restriction",
     consentCookie: "irios_consent",
     page: { pageType: "" },
-    urls: { context: "/customer/section/load/?sections=irios", cards: "/irios/ads/cards/" },
+    urls: { context: "/customer/section/load/?sections=irios", cards: "/irios/ads/cards/", revoke: "/irios/consent/revoke/" },
     ...config,
   });
   document.body.appendChild(node);
+  // What the page does before the script loads (e.g. the inline queue and a consent platform calling it)
+  if (before) {
+    before();
+  }
   window.eval(SOURCE);
   return {
     requests,
+    posts,
     sent,
     auctions,
     tracked,

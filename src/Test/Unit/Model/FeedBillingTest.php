@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Irios\Media\Test\Unit\Model;
 
+use Irios\Media\Model\CustomerConsent;
 use Irios\Media\Model\Feed;
 use Irios\Media\Model\Sensitivity;
 use Irios\Media\Model\OrderAttribution;
@@ -58,17 +59,19 @@ class FeedBillingTest extends TestCase
      *
      * @return list<array{0: string, 1: mixed}>
      */
-    private function customerConditions(): array
+    private function customerConditions(?string $updatedSince = null, ?string $cursor = null): array
     {
         $conditions = [];
         $select = $this->createMock(Select::class);
         foreach (['from', 'columns', 'group', 'order', 'limit', 'having'] as $method) {
             $select->method($method)->willReturnSelf();
         }
-        $select->method('join')->willReturnCallback(function (array $table, string $condition) use (&$conditions, $select) {
-            $conditions[] = [$condition, array_values($table)[0]];
-            return $select;
-        });
+        foreach (['join', 'joinLeft'] as $method) {
+            $select->method($method)->willReturnCallback(function (array $table, string $condition) use (&$conditions, $select) {
+                $conditions[] = [$condition, array_values($table)[0]];
+                return $select;
+            });
+        }
         $select->method('where')->willReturnCallback(function (string $condition, $value = null) use (&$conditions, $select) {
             $conditions[] = [$condition, $value];
             return $select;
@@ -77,6 +80,9 @@ class FeedBillingTest extends TestCase
         $connection = $this->createMock(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
         $connection->method('fetchAll')->willReturn([]);
+        $connection->method('quoteInto')->willReturnCallback(
+            static fn (string $text, $value) => str_replace('?', is_string($value) ? "'$value'" : (string) $value, $text)
+        );
         $resource = $this->createMock(ResourceConnection::class);
         $resource->method('getConnection')->willReturn($connection);
         $resource->method('getTableName')->willReturnArgument(0);
@@ -94,23 +100,105 @@ class FeedBillingTest extends TestCase
             $storeManager,
             $this->createMock(ScopeConfigInterface::class),
             $this->createMock(Sensitivity::class)
-        ))->customers();
+        ))->customers($updatedSince, $cursor);
 
         return $conditions;
     }
 
-    /** A cancelled or still unpaid order does not make somebody a customer of IRIOS Media, as in orders(). */
-    public function testOnlyPaidOrdersMakeACustomer(): void
+    /** A page of customers read from these database rows. */
+    private function customerPage(array $rows, int $limit): array
     {
-        $this->assertContains(['o.state IN (?)', Feed::PAID_STATES], $this->customerConditions());
+        $select = $this->createMock(Select::class);
+        foreach (['from', 'columns', 'order', 'limit', 'where', 'join', 'joinLeft'] as $method) {
+            $select->method($method)->willReturnSelf();
+        }
+        $connection = $this->createMock(AdapterInterface::class);
+        $connection->method('select')->willReturn($select);
+        $connection->method('fetchAll')->willReturn($rows);
+        $resource = $this->createMock(ResourceConnection::class);
+        $resource->method('getConnection')->willReturn($connection);
+        $resource->method('getTableName')->willReturnArgument(0);
+        $store = $this->createMock(Store::class);
+        $store->method('getWebsiteId')->willReturn(1);
+        $storeManager = $this->createMock(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturn($store);
+        $customers = $this->createMock(CustomerRepositoryInterface::class);
+        $customers->method('getById')->willReturnCallback(function (int $id) {
+            $customer = $this->createMock(\Magento\Customer\Api\Data\CustomerInterface::class);
+            $customer->method('getId')->willReturn($id);
+            $customer->method('getEmail')->willReturn("c$id@example.com");
+            $customer->method('getAddresses')->willReturn([]);
+            return $customer;
+        });
+
+        return (new Feed(
+            $this->createMock(OrderCollectionFactory::class),
+            $customers,
+            $resource,
+            $storeManager,
+            $this->createMock(ScopeConfigInterface::class),
+            $this->createMock(Sensitivity::class)
+        ))->customers(null, null, $limit)[0];
     }
 
-    /** Customers are built from the orders whose shopper consented: the rest are not profiled. */
-    public function testOnlyOrdersWithConsentMakeACustomer(): void
+    /** Orders play no part in who is a customer: a registered customer with no order at all is listed too. */
+    public function testACustomerNeedsNoOrder(): void
     {
+        $conditions = $this->customerConditions();
+
+        $this->assertEmpty(array_filter($conditions, static fn (array $c) => $c[1] === 'sales_order'));
+        $this->assertEmpty(array_filter($conditions, static fn (array $c) => str_contains($c[0], 'o.state')));
+        $this->assertEmpty(array_filter($conditions, static fn (array $c) => str_contains($c[0], 'o.store_id')));
+        $this->assertContains(['c.website_id = ?', 1], $conditions);
+    }
+
+    /**
+     * The customer's last answer counts (irios_media_customer): yes on the storefront, no when withdrawn, or the
+     * answer of each order; without one, the consent of their most recent order. A "no" is never listed.
+     */
+    public function testOnlyCustomersWhoseLastAnswerIsYesAreCustomers(): void
+    {
+        $conditions = $this->customerConditions();
+
+        $this->assertContains(['ic.customer_id = c.entity_id', CustomerConsent::TABLE], $conditions);
+        $this->assertContains(['lio.order_id = lo.entity_id', OrderAttribution::TABLE], $conditions);
+        $this->assertContains(['lo.customer_id = c.entity_id', null], $conditions);
+        $this->assertNotEmpty(array_filter(
+            $conditions,
+            static fn (array $c) => str_starts_with($c[0], 'COALESCE(ic.consent, (') && str_ends_with($c[0], ')) = 1')
+        ));
+        $this->assertEmpty(array_filter($conditions, static fn (array $c) => str_contains($c[0], 'io.irios_consent = 1')));
+    }
+
+    /**
+     * The incremental feed: a customer whose answer turns yes (the irios_media_customer row's update time) is
+     * picked up by updatedSince and by the cursor, even without any order.
+     */
+    public function testAnAnswerTurningYesIsAChangeOfTheCustomer(): void
+    {
+        $changed = 'GREATEST(c.updated_at, COALESCE(ic.updated_at, c.updated_at))';
+        $cursor = rtrim(strtr(base64_encode('2026-11-20 10:00:00|42'), '+/', '-_'), '=');
+
         $this->assertContains(
-            ['io.order_id = o.entity_id AND io.irios_consent = 1', OrderAttribution::TABLE],
-            $this->customerConditions()
+            ["$changed > '2026-11-20 10:00:00' OR ($changed = '2026-11-20 10:00:00' AND c.entity_id > 42)", null],
+            $this->customerConditions(null, $cursor)
         );
+        $this->assertContains(
+            ["$changed > '2026-11-20 09:59:59' OR ($changed = '2026-11-20 09:59:59' AND c.entity_id > " . PHP_INT_MAX . ')', null],
+            $this->customerConditions('2026-11-20T10:00:00Z')
+        );
+    }
+
+    public function testTheChangeDateIsReturnedAsTheCustomersUpdatedAtAndCursor(): void
+    {
+        $rows = [
+            ['entity_id' => '5', 'created_at' => '2026-01-01 00:00:00', 'changed_at' => '2026-11-20 10:00:00'],
+            ['entity_id' => '6', 'created_at' => '2026-01-01 00:00:00', 'changed_at' => '2026-11-20 11:00:00'],
+        ];
+        $page = $this->customerPage($rows, 1);
+
+        $this->assertSame('5', $page['data'][0]['id']);
+        $this->assertSame('2026-11-20T10:00:00Z', $page['data'][0]['updated_at']);
+        $this->assertSame('2026-11-20 10:00:00|5', base64_decode(strtr($page['next_cursor'], '-_', '+/')));
     }
 }
