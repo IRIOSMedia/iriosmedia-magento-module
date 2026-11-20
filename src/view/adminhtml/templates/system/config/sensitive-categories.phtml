@@ -1,0 +1,83 @@
+<?php
+/**
+ * "Sensitive categories": a one-line summary and, folded behind "Show categories", the tree of checkboxes.
+ *
+ * @var \Irios\Media\Block\Adminhtml\System\Config\SensitiveCategories $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$fieldId = $block->getFieldId();
+$inputName = $block->getInputName();
+$readOnly = $block->isReadOnly();
+$summary = $block->getSummaryText();
+$renderNodes = function (array $nodes) use (&$renderNodes, $escaper, $fieldId, $inputName, $readOnly): void {
+    foreach ($nodes as $node):
+        $checkId = $fieldId . '_c' . $node['id'];
+        $groupId = $fieldId . '_g' . $node['id'];
+        $included = $node['includedBy'] !== null;
+        ?>
+        <li class="irios-tree__item" data-name="<?= $escaper->escapeHtmlAttr($node['name']) ?>">
+            <div class="irios-tree__row">
+                <?php if ($node['children']): ?>
+                    <button type="button" class="irios-tree__fold"
+                            aria-expanded="<?= $node['open'] ? 'true' : 'false' ?>"
+                            aria-controls="<?= $escaper->escapeHtmlAttr($groupId) ?>"
+                            aria-label="<?= $escaper->escapeHtmlAttr(__('Subcategories of %1', $node['name'])) ?>"
+                    ></button>
+                <?php else: ?>
+                    <span class="irios-tree__spacer"></span>
+                <?php endif ?>
+                <input type="checkbox" class="irios-tree__check"
+                       id="<?= $escaper->escapeHtmlAttr($checkId) ?>"
+                       name="<?= $escaper->escapeHtmlAttr($inputName) ?>"
+                       value="<?= (int) $node['id'] ?>"
+                       data-own="<?= $node['own'] ? '1' : '0' ?>"
+                       <?= $node['checked'] ? 'checked="checked"' : '' ?>
+                       <?= $included || $readOnly ? 'disabled="disabled"' : '' ?>/>
+                <label for="<?= $escaper->escapeHtmlAttr($checkId) ?>"
+                       title="<?= $escaper->escapeHtmlAttr(__('ID %1', $node['id'])) ?>"
+                ><?= $escaper->escapeHtml($node['name']) ?></label>
+                <span class="irios-tree__included"<?= $included ? '' : ' hidden' ?>><?=
+                    $included ? $escaper->escapeHtml(__('included by %1', $node['includedBy'])) : ''
+                ?></span>
+                <span class="irios-tree__path" hidden><?= $escaper->escapeHtml($node['path']) ?></span>
+            </div>
+            <?php if ($node['children']): ?>
+                <ul class="irios-tree__group" id="<?= $escaper->escapeHtmlAttr($groupId) ?>"
+                    <?= $node['open'] ? '' : 'hidden' ?>>
+                    <?php $renderNodes($node['children']) ?>
+                </ul>
+            <?php endif ?>
+        </li>
+        <?php
+    endforeach;
+};
+?>
+<div class="irios-tree" id="<?= $escaper->escapeHtmlAttr($fieldId) ?>" role="group"
+     data-mage-init="<?= $escaper->escapeHtmlAttr($block->getInitConfig()) ?>">
+    <input type="hidden" name="<?= $escaper->escapeHtmlAttr($block->getEmptyName()) ?>" value=""
+           <?= $readOnly ? 'disabled="disabled"' : '' ?>/>
+    <div class="irios-tree__bar">
+        <p class="irios-tree__summary" aria-live="polite" title="<?= $escaper->escapeHtmlAttr($summary) ?>"><?=
+            $escaper->escapeHtml($summary)
+        ?></p>
+        <button type="button" class="action-default irios-tree__toggle" aria-expanded="false"
+                aria-controls="<?= $escaper->escapeHtmlAttr($fieldId . '_panel') ?>">
+            <?= $escaper->escapeHtml(__('Show categories')) ?>
+        </button>
+    </div>
+    <div class="irios-tree__panel" id="<?= $escaper->escapeHtmlAttr($fieldId . '_panel') ?>" hidden>
+        <label class="irios-tree__filter-label" for="<?= $escaper->escapeHtmlAttr($fieldId . '_filter') ?>"><?=
+            $escaper->escapeHtml(__('Filter categories'))
+        ?></label>
+        <input type="search" class="admin__control-text irios-tree__filter" autocomplete="off"
+               id="<?= $escaper->escapeHtmlAttr($fieldId . '_filter') ?>"/>
+        <p class="irios-tree__status" aria-live="polite"></p>
+        <?php if ($block->getTree()): ?>
+            <ul class="irios-tree__list">
+                <?php $renderNodes($block->getTree()) ?>
+            </ul>
+        <?php else: ?>
+            <p class="irios-tree__empty"><?= $escaper->escapeHtml(__('The catalog has no categories yet.')) ?></p>
+        <?php endif ?>
+    </div>
+</div>

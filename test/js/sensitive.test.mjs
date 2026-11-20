@@ -48,6 +48,29 @@ describe("sensitive page", () => {
     expect(page.sent[0].products).toEqual(added.products);
   });
 
+  it("its cart events with products that are not sensitive are sent; one with no product left is not", async () => {
+    const PRODUCT = { pageType: "PRODUCT_DETAIL", category: ["Health", "Vitamins"] };
+    const added = { key: "s2", id: "add-to-cart", products: [{ id: "4", quantity: 2, price: 5 }] };
+    const viewed = { key: "s3", id: "cart-view", products: [{ id: "4", quantity: 2, price: 5 }, { id: "9", quantity: 1, price: 3 }] };
+    const empty = { key: "s4", id: "remove-from-cart", products: [] };
+    const page = storefront({
+      config: { page: PRODUCT, sensitive: { page: true, searches: false }, events: [productView] },
+      context: consent([added, viewed, empty]),
+    });
+    await settle();
+    expect(page.sent.map((e) => e.id)).toEqual(["add-to-cart", "cart-view"]);
+    expect(page.sent[1].products).toEqual(viewed.products);
+  });
+
+  it("the checkout step is sent: the checkout is never a sensitive page", async () => {
+    const page = storefront({
+      config: { page: { pageType: "CHECKOUT" }, sensitive: { page: false, searches: true }, events: [{ id: "checkout-step", value: "checkout" }] },
+      context: consent(),
+    });
+    await settle();
+    expect(page.sent.map((e) => e.id)).toEqual(["page-view", "checkout-step"]);
+  });
+
   it("requests its ads without identifiers, as without consent, and still shows them", async () => {
     const page = storefront({
       config: { page: CATEGORY, sensitive: { page: true, searches: false }, display: DISPLAY },

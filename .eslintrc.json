@@ -28,6 +28,10 @@
             "env": { "serviceworker": true }
         },
         {
+            "files": ["src/view/adminhtml/web/js/**/*.js"],
+            "parserOptions": { "sourceType": "script" }
+        },
+        {
             "files": ["test/**", "e2e/**", "bin/**"],
             "parserOptions": { "ecmaVersion": 2022, "sourceType": "module" },
             "env": { "node": true, "browser": true, "mocha": true }

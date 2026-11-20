@@ -7,7 +7,7 @@ use Magento\Framework\App\ResourceConnection;
 use Magento\Quote\Model\Quote\Item as QuoteItem;
 
 /**
- * Sensitive categories (Stores → Configuration → IRIOS Media → Sensitive Categories): what a shopper looks at or buys
+ * Sensitive categories (admin menu IRIOS Media → General → Privacy): what a shopper looks at or buys
  * there may reveal their health, which the GDPR (art. 9) treats as a special category of data, and the Digital Services
  * Act (art. 26.3) does not allow ads based on profiles built with it. So nothing of those categories, their products
  * (and, if the store says so, the searches) is tied to a person:
@@ -124,17 +124,24 @@ class Sensitivity
         try {
             $connection = $this->resource->getConnection();
             $paths = [];
-            $existing = $connection->fetchCol($connection->select()
-                ->from($this->resource->getTableName('catalog_product_entity'), ['entity_id'])
-                ->where('entity_id IN (?)', $productIds));
+            $existing = $connection->fetchCol(
+                $connection->select()
+                    ->from($this->resource->getTableName('catalog_product_entity'), ['entity_id'])
+                    ->where('entity_id IN (?)', $productIds)
+            );
             foreach ($existing as $id) {
                 $paths[(int) $id] = [];
             }
-            $rows = $connection->fetchAll($connection->select()
-                ->from(['ccp' => $this->resource->getTableName('catalog_category_product')], ['product_id'])
-                ->join(['cce' => $this->resource->getTableName('catalog_category_entity')],
-                    'cce.entity_id = ccp.category_id', ['path'])
-                ->where('ccp.product_id IN (?)', $productIds));
+            $rows = $connection->fetchAll(
+                $connection->select()
+                    ->from(['ccp' => $this->resource->getTableName('catalog_category_product')], ['product_id'])
+                    ->join(
+                        ['cce' => $this->resource->getTableName('catalog_category_entity')],
+                        'cce.entity_id = ccp.category_id',
+                        ['path']
+                    )
+                    ->where('ccp.product_id IN (?)', $productIds)
+            );
             foreach ($rows as $row) {
                 if (isset($paths[(int) $row['product_id']])) {
                     $paths[(int) $row['product_id']][] = (string) $row['path'];
@@ -166,7 +173,7 @@ class Sensitivity
         return false;
     }
 
-    /** Category ids as stored by the multiselect ("3,7,12") or given as a list: positive numbers only, once each. */
+    /** Category ids as stored by the admin tree ("3,7,12") or given as a list: positive numbers only, once each. */
     public static function parseIds(mixed $stored): array
     {
         $values = is_array($stored) ? $stored : explode(',', (string) $stored);

@@ -376,6 +376,14 @@ class PageResolverTest extends TestCase
         $this->assertSame('checkout-step', $this->resolver(['action' => 'checkout_index_index', 'sensitive' => [5]])->events()[0]['id']);
     }
 
+    /** The cart and the checkout are never sensitive pages: the cart events carry their own check, product by product. */
+    public function testTheCartAndTheCheckoutAreNeverSensitive(): void
+    {
+        foreach (['checkout_index_index', 'checkout_cart_index', 'checkout_onepage_success'] as $action) {
+            $this->assertFalse($this->resolver(['action' => $action, 'sensitive' => [5]])->sensitive(), $action);
+        }
+    }
+
     /** A variant in a sensitive category is marked (its product-view is not sent), even if its configurable is not. */
     public function testASensitiveVariantIsMarkedAndIsNotTheProductViewOfThePage(): void
     {
