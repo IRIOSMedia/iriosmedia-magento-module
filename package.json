@@ -1,13 +1,13 @@
 {
   "name": "iriosmedia-magento-module-js-tests",
   "private": true,
-  "description": "Unit tests of the storefront JS (src/view/frontend/web/js) with vitest and jsdom. Not part of the module.",
+  "description": "Unit tests of the storefront JS (src/view/frontend/web/js) and the admin JS (src/view/adminhtml/web/js) with vitest and jsdom. Not part of the module.",
   "license": "GPL-2.0-or-later",
   "type": "module",
   "scripts": {
     "test": "npm run lint && vitest run",
     "build:js": "node bin/build-js.mjs",
-    "lint": "eslint src/view/frontend/web/js/src test bin --ext .js,.mjs"
+    "lint": "eslint src/view/frontend/web/js src/view/adminhtml/web/js test e2e bin --ext .js,.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.24.2",

@@ -48,7 +48,7 @@ test("search: page events, Sponsored Products at their positions, About this ad 
       .map((li) => (li.classList.contains("irios-sponsored") ? "ad:" : "") + li.querySelector("[data-product-id]").getAttribute("data-product-id"))
   );
   expect(order).toEqual(["ad:62", expect.not.stringMatching(/^ad:/), "ad:5"]);
-  await expect(sponsored.first().locator(".irios-sponsored-label")).toContainText("Patrocinado");
+  await expect(sponsored.first().locator(".irios-sponsored-label")).toContainText("Sponsored");
 
   const seen = await irios(page);
   expect(seen.auctions[0]).toMatchObject({ pageType: "SEARCH", searchQuery: "bag", adUnits: [{ id: 7, type: "product", maxAds: 2 }] });
@@ -59,7 +59,7 @@ test("search: page events, Sponsored Products at their positions, About this ad 
   // About this ad: opens without following the product link
   await sponsored.first().locator(".irios-ad-info").click();
   const dialog = page.locator(".irios-ad-info-overlay [role=dialog]");
-  await expect(dialog).toContainText("Acerca de este anuncio");
+  await expect(dialog).toContainText("About this ad");
   await expect(dialog).toContainText("E2E brand");
   await expect(page).toHaveURL(/catalogsearch\/result/);
   await dialog.locator(".action[data-close]").click();
@@ -78,7 +78,7 @@ test("search: page events, Sponsored Products at their positions, About this ad 
 test("category and product pages: Display at the automatic positions, with the page's category", async ({ page }) => {
   await page.goto("/men/tops-men/jackets-men.html");
   await expect(page.locator(".sidebar-main .irios-banner .irios-e2e-creative")).toBeVisible();
-  await expect(page.locator(".sidebar-main .irios-banner .irios-sponsored-label")).toContainText("Patrocinado");
+  await expect(page.locator(".sidebar-main .irios-banner .irios-sponsored-label")).toContainText("Sponsored");
   let seen = await irios(page);
   const display = seen.auctions.find((a) => a.adUnits.some((u) => u.type === "banner"));
   expect(display).toMatchObject({ pageType: "CATEGORY", category: ["Men", "Tops", "Jackets"] });

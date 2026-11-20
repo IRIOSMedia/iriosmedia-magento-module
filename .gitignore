@@ -1,8 +1,21 @@
+# Local secrets
 auth.json
 .env
+.env.*
+
+# Dependencies and build output
 node_modules/
-.idea/
 dist/
-*.zip
-.DS_Store
 build/
+coverage/
+*.zip
+
+# End-to-end test output
+test-results/
+playwright-report/
+
+# IDE and OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store

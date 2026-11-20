@@ -1,0 +1,17 @@
+# Left out of the package Composer downloads from GitHub (Packagist): only the module (src/), its README, CHANGELOG,
+# LICENSE and composer.json. Keep in step with "archive.exclude" in composer.json (test/js/composer.test.mjs checks it).
+/e2e export-ignore
+/test export-ignore
+/bin export-ignore
+/docker export-ignore
+/.github export-ignore
+/src/Test export-ignore
+/src/view/frontend/web/js/src export-ignore
+/docker-compose.yml export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore
+/vitest.config.mjs export-ignore
+/.eslintrc.json export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore
+/auth.json.example export-ignore

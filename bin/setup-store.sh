@@ -41,7 +41,7 @@ if ! docker compose exec -T php test -f /var/www/html/app/etc/env.php; then
         --db-host=db --db-name=magento --db-user=magento --db-password=magento \
         --admin-firstname=Admin --admin-lastname=Local --admin-email=admin@example.test \
         --admin-user=admin --admin-password=admin123 \
-        --language=es_ES --currency=EUR --timezone=Europe/Madrid \
+        --language=en_US --currency=EUR --timezone=UTC \
         --search-engine=opensearch --opensearch-host=opensearch --opensearch-port=9200 \
         --cache-backend=redis --cache-backend-redis-server=valkey --cache-backend-redis-db=0 \
         --page-cache=redis --page-cache-redis-server=valkey --page-cache-redis-db=1 \
