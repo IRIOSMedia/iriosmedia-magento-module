@@ -10,7 +10,7 @@ use Magento\Framework\Serialize\Serializer\Json;
 use Magento\Store\Model\ScopeInterface;
 
 /**
- * IRIOS Media settings of a store view (Stores → Configuration → IRIOS Media), validated: an invalid row is left out
+ * IRIOS Media settings of a store view (admin menu IRIOS Media, four pages), validated: an invalid row is left out
  * (the admin does not let it be saved, but values can also come from config:set or app/etc/config.php).
  */
 class Settings

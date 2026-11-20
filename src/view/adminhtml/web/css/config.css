@@ -1,6 +1,6 @@
-/* IRIOS Media configuration. One layout for every group of the section, so they all line up: a narrower label
-   column than Magento's default (19% instead of 33%: the labels are short) and wider fields; the Sponsored Products and Display tables
-   take the whole width of the field column. */
+/* IRIOS Media configuration. One layout for every group of its four pages (config sections irios_media_*), so they
+   all line up: a narrower label column than Magento's default (19% instead of 33%: the labels are short) and wider
+   fields; the Sponsored Products and Display tables take the whole width of the field column. */
 fieldset[id^="irios_media_"] > table.form-list > colgroup.label,
 fieldset[id^="irios_media_"] > table.form-list > tbody > tr > td.label {
     width: 19%;
@@ -9,7 +9,7 @@ fieldset[id^="irios_media_"] > table.form-list > colgroup.value,
 fieldset[id^="irios_media_"] > table.form-list > tbody > tr > td.value {
     width: 81%;
 }
-/* The scope column is empty in this section (the scope shows under the label) */
+/* The scope column is empty in these pages (the scope shows under the label) */
 fieldset[id^="irios_media_"] > table.form-list > colgroup.scope-label,
 fieldset[id^="irios_media_"] > table.form-list > tbody > tr > td:not(.label):not(.value) {
     width: 0;
@@ -21,42 +21,147 @@ fieldset[id^="irios_media_"] td.value > p.note {
     width: 100%;
     max-width: 520px;
 }
-#irios_media_sponsored_slots,
-#irios_media_display_list {
+#irios_media_sponsored_sponsored_slots,
+#irios_media_display_display_list {
     width: 100%;
 }
-#irios_media_sponsored_slots th,
-#irios_media_sponsored_slots td,
-#irios_media_display_list th,
-#irios_media_display_list td {
+#irios_media_sponsored_sponsored_slots th,
+#irios_media_sponsored_sponsored_slots td,
+#irios_media_display_display_list th,
+#irios_media_display_display_list td {
     padding-left: 6px;
     padding-right: 6px;
 }
-#irios_media_sponsored_slots input,
-#irios_media_display_list input,
-#irios_media_display_list select {
+#irios_media_sponsored_sponsored_slots input,
+#irios_media_display_display_list input,
+#irios_media_display_display_list select {
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
 }
-#irios_media_display_list th:nth-child(1) { min-width: 85px; }  /* Tag */
-#irios_media_display_list th:nth-child(2) { min-width: 100px; } /* Format */
-#irios_media_display_list th:nth-child(3) { min-width: 114px; } /* Device */
-#irios_media_display_list th:nth-child(4) { min-width: 65px; }  /* Ad unit id */
-#irios_media_display_list th:nth-child(5) { width: 30%; }       /* Auth: takes the space left */
-#irios_media_display_list th:nth-child(6) { min-width: 168px; } /* Position */
-#irios_media_sponsored_slots th:nth-child(1) { min-width: 70px; }  /* Position */
-#irios_media_sponsored_slots th:nth-child(2) { min-width: 90px; }  /* Ad unit id */
-#irios_media_sponsored_slots th:nth-child(3) { width: 60%; }       /* Auth */
-/* Fields with short values (Yes/No, numbers): all the same short width */
-#irios_media_general_enabled,
-#irios_media_sponsored_enabled,
-#irios_media_display_enabled,
-#irios_media_push_enabled,
-#irios_media_general_store_id,
-#irios_media_push_ad_unit,
-#irios_media_push_after_pages,
-#irios_media_push_repeat_days,
-#irios_media_display_in_grid_after {
+#irios_media_display_display_list th:nth-child(1) { min-width: 85px; }  /* Tag */
+#irios_media_display_display_list th:nth-child(2) { min-width: 100px; } /* Format */
+#irios_media_display_display_list th:nth-child(3) { min-width: 114px; } /* Device */
+#irios_media_display_display_list th:nth-child(4) { min-width: 65px; }  /* Ad unit id */
+#irios_media_display_display_list th:nth-child(5) { width: 30%; }       /* Auth: takes the space left */
+#irios_media_display_display_list th:nth-child(6) { min-width: 168px; } /* Position */
+#irios_media_sponsored_sponsored_slots th:nth-child(1) { min-width: 70px; }  /* Position */
+#irios_media_sponsored_sponsored_slots th:nth-child(2) { min-width: 90px; }  /* Ad unit id */
+#irios_media_sponsored_sponsored_slots th:nth-child(3) { width: 60%; }       /* Auth */
+/* Element ids are <section>_<group>_<field>. Fields with short values (Yes/No, numbers): all the same short width */
+#irios_media_general_general_enabled,
+#irios_media_sponsored_sponsored_enabled,
+#irios_media_display_display_enabled,
+#irios_media_push_push_enabled,
+#irios_media_general_general_store_id,
+#irios_media_push_push_ad_unit,
+#irios_media_push_push_after_pages,
+#irios_media_push_push_repeat_days,
+#irios_media_display_display_in_grid_after {
     width: 160px;
+}
+/* Sensitive categories (General → Privacy): a one-line summary and, folded behind "Show categories", the tree of
+   checkboxes (Block\Adminhtml\System\Config\SensitiveCategories, js/category-tree.js) */
+.irios-tree {
+    max-width: 720px;
+}
+.irios-tree [hidden] {
+    display: none !important;
+}
+.irios-tree__bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.irios-tree__summary {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.irios-tree__toggle {
+    flex: 0 0 auto;
+}
+.irios-tree__panel {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid #adadad;
+    max-height: 420px;
+    overflow: auto;
+}
+.irios-tree__filter-label {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 600;
+}
+fieldset[id^="irios_media_"] td.value .irios-tree__filter {
+    width: 100%;
+    max-width: 360px;
+}
+.irios-tree__status {
+    margin: 4px 0 6px;
+    min-height: 1.4em;
+    color: #666;
+}
+.irios-tree__list,
+.irios-tree__group {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.irios-tree__group {
+    padding-left: 22px;
+}
+.irios-tree__item {
+    margin: 0;
+}
+.irios-tree__row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 2px 0;
+}
+.irios-tree__row label {
+    cursor: pointer;
+}
+.irios-tree__check:disabled + label {
+    cursor: default;
+    color: #666;
+}
+.irios-tree__fold,
+.irios-tree__spacer {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+}
+.irios-tree__fold {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    line-height: 18px;
+    text-align: center;
+}
+.irios-tree__fold::before {
+    content: "\25B8"; /* ▸ folded */
+}
+.irios-tree__fold[aria-expanded="true"]::before {
+    content: "\25BE"; /* ▾ unfolded */
+}
+.irios-tree__fold:focus-visible,
+.irios-tree__toggle:focus-visible {
+    outline: 2px solid #007bdb;
+    outline-offset: 1px;
+}
+.irios-tree__included,
+.irios-tree__path {
+    color: #666;
+    font-size: 0.92em;
+}
+.irios-tree__path {
+    flex-basis: 100%;
+    padding-left: 46px;
 }

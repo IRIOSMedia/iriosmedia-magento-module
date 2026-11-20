@@ -84,7 +84,7 @@ class Validator
      * id and auth, optional automatic position (common catalog). A row without a format is an image and one without a
      * device is for all devices. The category sidebar is a desktop-only spot (on phones it is far below the products,
      * or a filter panel in some themes): a sidebar row is for desktop. When saving, any other device is an error; a
-     * stored row for all devices, saved before this rule, is read as desktop.
+     * stored row for all devices (e.g. from app/etc/config.php) is read as desktop.
      *
      * @param array<mixed> $rows [{tag, format, device, ad_unit, auth, position}]
      * @param bool $forSave Validating what is about to be saved

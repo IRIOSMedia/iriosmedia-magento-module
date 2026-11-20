@@ -2,7 +2,7 @@
 <widgets xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Widget:etc/widget.xsd">
     <widget id="irios_media_display" class="Irios\Media\Block\Widget\Display" is_email_compatible="false">
         <label>IRIOS Media Display</label>
-        <description>An IRIOS Media Display placement (image or video), by its tag in Stores → Configuration → IRIOS Media → Display (Image and Video)</description>
+        <description>An IRIOS Media Display placement (image or video), by its tag in IRIOS Media → Display (Image and Video)</description>
         <parameters>
             <parameter name="tag" xsi:type="text" required="true" visible="true">
                 <label>Tag</label>

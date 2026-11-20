@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!-- "IRIOS Media" in the admin menu, with its four pages (the config sections of system.xml), as in the other IRIOS
+     Media integrations. Each page needs its own ACL resource (acl.xml). -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="Irios_Media::irios" title="IRIOS Media" translate="title" module="Irios_Media" sortOrder="75"
+             resource="Irios_Media::config"/>
+        <add id="Irios_Media::general" title="General" translate="title" module="Irios_Media"
+             sortOrder="10" parent="Irios_Media::irios"
+             action="adminhtml/system_config/edit/section/irios_media_general"
+             resource="Irios_Media::config_general"/>
+        <add id="Irios_Media::sponsored" title="Sponsored Products" translate="title" module="Irios_Media"
+             sortOrder="20" parent="Irios_Media::irios"
+             action="adminhtml/system_config/edit/section/irios_media_sponsored"
+             resource="Irios_Media::config_sponsored"/>
+        <add id="Irios_Media::display" title="Display (Image and Video)" translate="title" module="Irios_Media"
+             sortOrder="30" parent="Irios_Media::irios"
+             action="adminhtml/system_config/edit/section/irios_media_display"
+             resource="Irios_Media::config_display"/>
+        <add id="Irios_Media::push" title="Push Notifications" translate="title" module="Irios_Media"
+             sortOrder="40" parent="Irios_Media::irios"
+             action="adminhtml/system_config/edit/section/irios_media_push"
+             resource="Irios_Media::config_push"/>
+    </menu>
+</config>

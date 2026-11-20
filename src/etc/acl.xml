@@ -9,7 +9,15 @@
                 <resource id="Magento_Backend::stores">
                     <resource id="Magento_Backend::stores_settings">
                         <resource id="Magento_Config::config">
-                            <resource id="Irios_Media::config" title="IRIOS Media"/>
+                            <!-- One resource per IRIOS Media admin page (system.xml sections and menu.xml), so a role
+                                 can be given only some of them -->
+                            <resource id="Irios_Media::config" title="IRIOS Media">
+                                <resource id="Irios_Media::config_general" title="General" sortOrder="10"/>
+                                <resource id="Irios_Media::config_sponsored" title="Sponsored Products" sortOrder="20"/>
+                                <resource id="Irios_Media::config_display" title="Display (Image and Video)"
+                                          sortOrder="30"/>
+                                <resource id="Irios_Media::config_push" title="Push Notifications" sortOrder="40"/>
+                            </resource>
                         </resource>
                     </resource>
                 </resource>
