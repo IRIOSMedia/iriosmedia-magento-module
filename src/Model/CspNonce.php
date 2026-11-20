@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Irios\Media\Model;
 
 use Magento\Framework\App\Config\ScopeConfigInterface;
-use Magento\Framework\App\ObjectManager;
+use Magento\Framework\ObjectManagerInterface;
 use Magento\Store\Model\ScopeInterface;
 
 /**
@@ -16,14 +16,16 @@ use Magento\Store\Model\ScopeInterface;
  * `irios` (CustomerData\Irios), which is never cached.
  *
  * Magento's CspNonceProvider only exists from 2.4.7, and dependency injection cannot leave out an argument whose class
- * is missing, so it is resolved here, in one place, instead of being a constructor dependency.
+ * is missing, so it is resolved here, when it exists, instead of being a constructor dependency.
  */
 class CspNonce
 {
     private const PROVIDER = \Magento\Csp\Helper\CspNonceProvider::class;
 
-    public function __construct(private readonly ScopeConfigInterface $scopeConfig)
-    {
+    public function __construct(
+        private readonly ScopeConfigInterface $scopeConfig,
+        private readonly ObjectManagerInterface $objectManager
+    ) {
     }
 
     public function value(): ?string
@@ -32,7 +34,7 @@ class CspNonce
             return null;
         }
         try {
-            return (string) ObjectManager::getInstance()->get(self::PROVIDER)->generateNonce();
+            return (string) $this->objectManager->get(self::PROVIDER)->generateNonce();
         } catch (\Throwable) {
             return null;
         }

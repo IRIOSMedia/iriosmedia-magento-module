@@ -16,8 +16,11 @@ use Psr\Log\NullLogger;
 
 class UpdateCheckerTest extends TestCase
 {
+    /** @var array */
     private array $cache = [];
+    /** @var int */
     private int $requests = 0;
+    /** @var array */
     private array $notices = [];
 
     private function checker(string $installed, string $tag, bool $enabled = true): UpdateChecker

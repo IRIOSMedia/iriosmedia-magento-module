@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Irios\Media\Model;
 
 /**
- * Releases of the module on GitHub (the IRIOS Media standard for new version notices). Pure, so it can be tested.
+ * Releases of the module on GitHub, for the new version notice (UpdateChecker). Pure, so it can be tested.
  */
 class Release
 {

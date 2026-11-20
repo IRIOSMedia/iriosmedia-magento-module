@@ -15,6 +15,7 @@ use Magento\Widget\Block\BlockInterface;
  */
 class Display extends Template implements BlockInterface
 {
+    /** @var string */
     protected $_template = 'Irios_Media::widget/display.phtml';
 
     public function __construct(Template\Context $context, private readonly Settings $settings, array $data = [])

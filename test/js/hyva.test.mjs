@@ -36,7 +36,7 @@ function item(id, name) {
         <div class="price-box price-final_price" data-product-id="${id}"><span class="price">${id},00 €</span></div>
         <form x-data="initAddToCart()" @submit.prevent="addToCart($event)" action="/checkout/cart/add/product/${id}/">
           <input type="hidden" name="product" value="${id}">
-          <button type="submit" class="action primary tocart">Añadir al carrito</button>
+          <button type="submit" class="action primary tocart">Add to Cart</button>
         </form>
       </div>
     </div>
@@ -52,7 +52,7 @@ const results = (ids) =>
 
 const SEARCH = { pageType: "SEARCH", searchQuery: "bag" };
 const UNITS = { units: [{ adUnit: 7, auth: "a", positions: [1, 3] }], label: "Advertisement" };
-const AD_INFO = { title: "Why you see this ad", reasons: { SEARCH: "Los términos de búsqueda." }, name: "Name", payer: "Paid by", ok: "Got it" };
+const AD_INFO = { title: "Why you see this ad", reasons: { SEARCH: "The search terms you have used." }, name: "Name", payer: "Paid by", ok: "Got it" };
 const WITH_CONSENT = { consent: true, uids: [] };
 
 function cards(url) {
@@ -173,22 +173,22 @@ describe("Hyvä: a storefront with no jQuery and no RequireJS", () => {
 
   it("a theme that names its listing differently is adapted from its own di.xml", async () => {
     // What the Selectors argument of a Hyvä theme would have changed
-    const body = `<div class="search results"><div class="mi-rejilla">
-      ${[1, 2].map((id) => item(id, "Organic " + id).replace(/class="item product product-item"/, 'class="mi-ficha"')).join("")}
+    const body = `<div class="search results"><div class="my-product-grid">
+      ${[1, 2].map((id) => item(id, "Organic " + id).replace(/class="item product product-item"/, 'class="my-product-card"')).join("")}
     </div></div>`;
     const store = storefront({
-      config: { page: SEARCH, sponsored: UNITS, adInfo: AD_INFO, selectors: { item: ".mi-ficha" } },
+      config: { page: SEARCH, sponsored: UNITS, adInfo: AD_INFO, selectors: { item: ".my-product-card" } },
       context: WITH_CONSENT,
       body,
       ads: () => [productAd(7, 47, 0)],
       cards: (url) => ({
         cards: url.searchParams.get("ids").split(",").map((id) => ({ id, productId: Number(id) })),
-        html: `<div class="mi-rejilla">${item(47, "Ad 47").replace(/class="item product product-item"/, 'class="mi-ficha"')}</div>`,
+        html: `<div class="my-product-grid">${item(47, "Ad 47").replace(/class="item product product-item"/, 'class="my-product-card"')}</div>`,
       }),
     });
     await settle(150);
 
     expect(store.auctions).toHaveLength(1);
-    expect(document.querySelector(".mi-rejilla > .irios-sponsored"), "the ad goes into the theme's own listing").not.toBeNull();
+    expect(document.querySelector(".my-product-grid > .irios-sponsored"), "the ad goes into the theme's own listing").not.toBeNull();
   });
 });

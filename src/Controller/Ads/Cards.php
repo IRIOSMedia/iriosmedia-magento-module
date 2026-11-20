@@ -97,15 +97,13 @@ class Cards implements HttpGetActionInterface
             return ['cards' => []];
         }
         $tileOf = $this->tiles($ids);
-        $visible = $this->collection(array_values(array_unique($tileOf)))->getAllIds();
-        // The theme's own search results layout, isolated: its product list block (template, view model, toolbar,
-        // swatches, add-to links and price renderer) renders each card exactly as on the results page
-        $visible = array_map('intval', $visible);
+        $visible = array_map('intval', $this->collection(array_values(array_unique($tileOf)))->getAllIds());
         $cards = [];
         foreach ($ids as $id) {
+            // A product not visible in this store view is neither rendered nor tracked
             if (in_array($tileOf[$id], $visible, true)) {
                 $cards[] = ['id' => (string) $id, 'productId' => $tileOf[$id]];
-            } // else not visible in this store view: neither rendered nor tracked
+            }
         }
         if ($cards === []) {
             return ['cards' => []];

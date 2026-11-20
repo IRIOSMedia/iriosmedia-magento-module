@@ -8,6 +8,7 @@ use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Controller\Result\Raw;
 use Magento\Framework\Controller\Result\RawFactory;
+use Magento\Framework\Filesystem\Driver\File;
 use Magento\Framework\Module\Dir;
 use Magento\Framework\Module\Dir\Reader;
 use Magento\Store\Model\ScopeInterface;
@@ -25,7 +26,8 @@ class ServiceWorker implements HttpGetActionInterface
         private readonly Settings $settings,
         private readonly Reader $modules,
         private readonly ScopeConfigInterface $scopeConfig,
-        private readonly StoreManagerInterface $storeManager
+        private readonly StoreManagerInterface $storeManager,
+        private readonly File $file
     ) {
     }
 
@@ -35,7 +37,7 @@ class ServiceWorker implements HttpGetActionInterface
         if (!$this->settings->isConfigured() || $this->settings->get()['push'] === null) {
             return $result->setHttpResponseCode(404)->setHeader('Content-Type', 'text/plain', true)->setContents('');
         }
-        $source = (string) file_get_contents(
+        $source = $this->file->fileGetContents(
             $this->modules->getModuleDir(Dir::MODULE_VIEW_DIR, 'Irios_Media') . '/frontend/web/js/irios-sw.js'
         );
         $name = (string) ($this->scopeConfig->getValue('general/store_information/name', ScopeInterface::SCOPE_STORE)

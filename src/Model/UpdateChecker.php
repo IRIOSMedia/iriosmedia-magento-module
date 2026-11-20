@@ -11,9 +11,9 @@ use Magento\Framework\HTTP\Client\CurlFactory;
 use Psr\Log\LoggerInterface;
 
 /**
- * New version notice (the IRIOS Media standard): the latest GitHub release is checked at most once every 12 hours, from
- * the admin, and if it is newer than the installed version a notice goes to the admin notifications (the bell), once per
- * version, with a link to its release notes. Updating is up to the developer (composer update + setup:upgrade).
+ * New version notice: the latest GitHub release is checked at most once every 12 hours, by Magento's cron
+ * (Cron\CheckForUpdates), and if it is newer than the installed version a notice goes to the admin notifications (the
+ * bell), once per version, with a link to its release notes. Updating is up to the developer (composer update + setup:upgrade).
  * The request to api.github.com carries no store data. Turned off with
  * `bin/magento config:set irios_media/general/check_updates 0`.
  */
@@ -64,7 +64,7 @@ class UpdateChecker
         } catch (\Throwable $e) {
             $this->logger->info('IRIOS Media: the latest version could not be checked: ' . $e->getMessage());
         }
-        // Also without an answer, so that a slow or unreachable GitHub is not asked on every page
+        // Also without an answer, so that a slow or unreachable GitHub is not asked again before the next check
         $this->cache->save((string) json_encode($release ?? []), self::CACHE_KEY, [self::CACHE_TAG], self::LIFETIME);
         if ($release !== null && Release::isNewer($release['version'], $this->version->installed())) {
             $this->notify($release);

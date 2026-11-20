@@ -6,8 +6,8 @@ namespace Irios\Media\Cron;
 use Irios\Media\Model\UpdateChecker;
 
 /**
- * Asks GitHub whether there is a newer version of the module, on its own schedule. Hanging it off every admin page
- * load meant that the first request after the cached answer expired waited for GitHub before rendering.
+ * Asks GitHub whether there is a newer version of the module, twice a day (crontab.xml), so that no admin page waits
+ * for GitHub.
  */
 class CheckForUpdates
 {

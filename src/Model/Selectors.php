@@ -18,7 +18,7 @@ namespace Irios\Media\Model;
  *         </arguments>
  *     </type>
  *
- * The JS keeps the same defaults, so a page printed by an older version still works.
+ * The storefront JS keeps the same defaults, so a cached page printed without them still works.
  */
 class Selectors
 {

@@ -14,9 +14,9 @@ class SelectorsTest extends TestCase
 {
     public function testAThemeCanChangeWhereItsListingIs(): void
     {
-        $selectors = (new Selectors(['item' => '.mi-ficha']))->all();
+        $selectors = (new Selectors(['item' => '.my-product-card']))->all();
 
-        $this->assertSame('.mi-ficha', $selectors['item']);
+        $this->assertSame('.my-product-card', $selectors['item']);
         $this->assertSame(Selectors::defaults()['sidebar'], $selectors['sidebar'], 'the rest keep theirs');
     }
 
