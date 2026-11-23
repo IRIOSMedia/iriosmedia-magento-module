@@ -62,6 +62,8 @@ First release.
   the widget, one for each device.
 - Ads show sooner: the page opens the connection to the IRIOS Media script domain in the `<head>` (preconnect), and on
   a page with ads `irios-loader.js` is fetched while consent is being read instead of after it.
+- The visitor's consent and uids are asked from the `<head>`, as soon as the page starts loading, instead of when the
+  module's script runs at the end of the page; the ads, which wait for that answer, start sooner.
 - Every ad request (banners, videos and Sponsored Products) carries the store view's language, as IRIOS Media
   requires: its locale as language and region (`es-ES`), the language alone (`es`) if the region is not usable, and
   no ads (instead of an error) if there is no usable locale at all.

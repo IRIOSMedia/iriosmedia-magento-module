@@ -26,10 +26,12 @@ class Storefront implements ArgumentInterface
     /**
      * Printed inline in the <head> (queue.phtml): keeps the calls to window.IriosMagento made before the module's
      * deferred script loads (a consent platform's setConsent(), track(), onReady()), which the script then applies.
-     * Nothing else on the page changes. ES5, no line breaks needed.
+     * It also asks the store for the visitor's consent and uids (the URL in its data-context attribute) right away,
+     * from the <head>, instead of when the deferred script runs at the end of the page: the ads wait for that
+     * answer. Nothing else on the page changes. ES5, no line breaks needed.
      */
     public const QUEUE_SCRIPT = <<<'JS'
-(function(w){if(w.IriosMagento){return;}var q=[];function k(n){return function(){q.push([n,Array.prototype.slice.call(arguments)]);};}w.IriosMagento={_queued:true,_queue:q,setConsent:k('setConsent'),track:k('track'),onReady:k('onReady')};})(window);
+(function(w,d){if(w.IriosMagento){return;}var q=[],c=null,s=d.currentScript,u=s&&s.getAttribute('data-context');function k(n){return function(){q.push([n,Array.prototype.slice.call(arguments)]);};}if(u&&w.fetch){c=w.fetch(u,{credentials:'same-origin',headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'}}).then(function(r){return r.ok?r.json():null;})['catch'](function(){return null;});}w.IriosMagento={_queued:true,_queue:q,_context:c,setConsent:k('setConsent'),track:k('track'),onReady:k('onReady')};})(window,document);
 JS;
 
     public function __construct(
@@ -102,7 +104,7 @@ JS;
                 'scope' => \Irios\Media\Controller\Push\ServiceWorker::scope($this->url->getBaseUrl()),
             ],
             'urls' => [
-                'context' => $this->url->getUrl('customer/section/load', ['_query' => ['sections' => 'irios']]),
+                'context' => $this->contextUrl(),
                 'cards' => $this->url->getUrl('irios/ads/cards'),
                 // Consent withdrawn (Controller\Consent\Revoke)
                 'revoke' => $this->url->getUrl('irios/consent/revoke'),
@@ -159,6 +161,12 @@ JS;
             'unknown' => (string) __('Not available'),
             'ok' => (string) __('Got it'),
         ];
+    }
+
+    /** URL of the visitor's consent and uids (the `irios` private content section), read by the storefront JS. */
+    public function contextUrl(): string
+    {
+        return $this->url->getUrl('customer/section/load', ['_query' => ['sections' => 'irios']]);
     }
 
     /** Origin of the IRIOS Media scripts and auctions (https://<script domain>), for the preconnect in the <head>. */

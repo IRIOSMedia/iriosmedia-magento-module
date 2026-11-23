@@ -51,7 +51,7 @@
   }
   var DEDUP_MS = 2e3;
   var SENT_KEYS = "irios_sent_events";
-  var state = { consent: false, uids: [], ready: false, trackerReady: false, queue: [], recent: {}, lastVariant: null, pageEventsSent: false, cspNonce: null };
+  var state = { consent: false, uids: [], ready: false, trackerReady: false, queue: [], recent: {}, lastVariant: null, pageEventsSent: false, cspNonce: null, earlyContext: null };
   var readyCallbacks = [];
 
   // src/view/frontend/web/js/src/sensitive.mjs
@@ -1031,6 +1031,13 @@
 
   // src/view/frontend/web/js/src/context.mjs
   function fetchContext() {
+    var early = state.earlyContext;
+    state.earlyContext = null;
+    if (early) {
+      return early.then(fromSections, function() {
+        return fromSections(null);
+      });
+    }
     if (!window.fetch || !cfg.urls || !cfg.urls.context) {
       return Promise.resolve({ consent: cfg.consentMode === "always", uids: [], unknown: true });
     }
@@ -1039,11 +1046,12 @@
       headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" }
     }).then(function(r) {
       return r.ok ? r.json() : {};
-    }).then(function(sections) {
-      return sections && sections.irios || { consent: false, uids: [], unknown: true };
-    }).catch(function() {
-      return { consent: false, uids: [], unknown: true };
+    }).then(fromSections).catch(function() {
+      return fromSections(null);
     });
+  }
+  function fromSections(sections) {
+    return sections && sections.irios || { consent: false, uids: [], unknown: true };
   }
   function refresh() {
     return fetchContext().then(apply);
@@ -1105,6 +1113,10 @@
     var secure = window.location.protocol === "https:" ? "; Secure" : "";
     document.cookie = cfg.consentCookie + "=" + (granted ? "1" : "0") + "; Max-Age=31536000; path=/; SameSite=Lax" + secure;
     return true;
+  }
+  function earlyContext() {
+    var early = window.IriosMagento;
+    return early && early._queued === true && early._context && typeof early._context.then === "function" ? early._context : null;
   }
   function earlyCalls() {
     var early = window.IriosMagento;
@@ -1305,6 +1317,9 @@
   // src/view/frontend/web/js/src/index.mjs
   if (shouldRun()) {
     early = earlyCalls();
+    state.earlyContext = early.some(function(call) {
+      return call && call[0] === "setConsent";
+    }) ? null : earlyContext();
     window.IriosMagento = {
       setConsent: setConsent,
       /** Sends a custom event ({id, value} or {id, products}); only with consent */

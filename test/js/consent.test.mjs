@@ -90,6 +90,69 @@ describe("consent withdrawn", () => {
   });
 });
 
+// The queue as printed in the <head>, with the consent URL in its data-context attribute
+function headQueue(url = "/customer/section/load/?sections=irios") {
+  const script = document.createElement("script");
+  script.setAttribute("data-context", url);
+  Object.defineProperty(document, "currentScript", { configurable: true, get: () => script });
+  try {
+    window.eval(QUEUE_SCRIPT);
+  } finally {
+    delete document.currentScript;
+  }
+}
+
+describe("the consent request starts in the <head>", () => {
+  it("one request, made by the queue before the script loads, and its answer is used", async () => {
+    let asked = 0;
+    const page = storefront({
+      config: { consentMode: "cookie_restriction" },
+      context: () => {
+        asked++;
+        return { consent: true, uids: [] };
+      },
+      before: () => {
+        headQueue();
+        expect(asked, "already asked from the <head>").toBe(1);
+      },
+    });
+    await settle();
+    expect(asked).toBe(1);
+    expect(page.requests).toEqual(["/customer/section/load/?sections=irios"]);
+    expect(page.scripts()).toEqual(["https://shop.irios.test/v1/irios-tracker.js"]);
+  });
+
+  it("asked again when a consent platform answered before the script loaded", async () => {
+    let asked = 0;
+    const page = storefront({
+      config: { consentMode: "external" },
+      context: () => {
+        asked++;
+        return { consent: document.cookie.indexOf("irios_consent=1") !== -1, uids: [] };
+      },
+      before: () => {
+        headQueue();
+        window.IriosMagento.setConsent(true);
+      },
+    });
+    await settle();
+    expect(asked).toBe(2);
+    expect(page.scripts()).toEqual(["https://shop.irios.test/v1/irios-tracker.js"]);
+  });
+
+  it("a failed request from the <head> is an unknown answer, as before: nothing is withdrawn", async () => {
+    const page = storefront({
+      config: { consentMode: "cookie_restriction" },
+      before: () => {
+        window.IriosMagento = { _queued: true, _queue: [], _context: Promise.reject(new Error("offline")) };
+      },
+    });
+    await settle();
+    expect(page.posts).toEqual([]);
+    expect(window.IriosMagento._internal.state.ready).toBe(true);
+  });
+});
+
 describe("calls made before the script loads", () => {
   it("setConsent() from a consent platform in the <head> is kept: its last answer counts", async () => {
     const page = storefront({

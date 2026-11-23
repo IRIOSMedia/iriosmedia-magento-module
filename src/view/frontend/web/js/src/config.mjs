@@ -77,6 +77,6 @@ export function current() {
 export var DEDUP_MS = 2000;
 export var SENT_KEYS = 'irios_sent_events'; // cart events from the session already sent (sessionStorage)
 // cspNonce: of the last private-content response, never of the page (which is cached)
-export var state = { consent: false, uids: [], ready: false, trackerReady: false, queue: [], recent: {}, lastVariant: null, pageEventsSent: false, cspNonce: null };
+export var state = { consent: false, uids: [], ready: false, trackerReady: false, queue: [], recent: {}, lastVariant: null, pageEventsSent: false, cspNonce: null, earlyContext: null };
 export var readyCallbacks = [];
 

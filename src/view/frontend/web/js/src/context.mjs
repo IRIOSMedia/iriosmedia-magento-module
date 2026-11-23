@@ -10,6 +10,12 @@ import { renderSearchAds } from './search-ads.mjs';
 
 /** The `irios` section. unknown: no answer from the store (no fetch, a failed request), so nothing is withdrawn. */
 export function fetchContext() {
+	// The first answer: the request the <head> already started, if there is one
+	var early = state.earlyContext;
+	state.earlyContext = null;
+	if ( early ) {
+		return early.then( fromSections, function () { return fromSections( null ); } );
+	}
 	if ( ! window.fetch || ! cfg.urls || ! cfg.urls.context ) {
 		return Promise.resolve( { consent: cfg.consentMode === 'always', uids: [], unknown: true } );
 	}
@@ -18,8 +24,12 @@ export function fetchContext() {
 		headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
 	} )
 		.then( function ( r ) { return r.ok ? r.json() : {}; } )
-		.then( function ( sections ) { return ( sections && sections.irios ) || { consent: false, uids: [], unknown: true }; } )
-		.catch( function () { return { consent: false, uids: [], unknown: true }; } );
+		.then( fromSections )
+		.catch( function () { return fromSections( null ); } );
+}
+
+function fromSections( sections ) {
+	return ( sections && sections.irios ) || { consent: false, uids: [], unknown: true };
 }
 
 export function refresh() {

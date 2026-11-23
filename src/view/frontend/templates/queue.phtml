@@ -15,5 +15,10 @@ if (!$viewModel->isEnabled()) {
     return;
 }
 ?>
-<?= /* @noEscape */ $secureRenderer->renderTag('script', [], \Irios\Media\ViewModel\Storefront::QUEUE_SCRIPT, false) ?>
+<?= /* @noEscape */ $secureRenderer->renderTag(
+    'script',
+    ['data-context' => $viewModel->contextUrl()],
+    \Irios\Media\ViewModel\Storefront::QUEUE_SCRIPT,
+    false
+) ?>
 <link rel="preconnect" href="<?= $escaper->escapeUrl($viewModel->scriptOrigin()) ?>">

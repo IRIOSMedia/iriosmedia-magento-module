@@ -27,6 +27,12 @@ export function storeConsent( granted ) {
  * Calls made before this script loaded, kept by the inline queue the page prints in its <head> (ViewModel
  * Storefront::QUEUE_SCRIPT): [[name, args]]. Only the queue's own object counts, never another copy of this script.
  */
+/** The consent request the inline queue started from the <head> (a promise of the sections, or null), if any. */
+export function earlyContext() {
+	var early = window.IriosMagento;
+	return early && early._queued === true && early._context && typeof early._context.then === 'function' ? early._context : null;
+}
+
 export function earlyCalls() {
 	var early = window.IriosMagento;
 	return early && early._queued === true && Array.isArray( early._queue ) ? early._queue.slice() : [];
