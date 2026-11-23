@@ -161,6 +161,12 @@ JS;
         ];
     }
 
+    /** Origin of the IRIOS Media scripts and auctions (https://<script domain>), for the preconnect in the <head>. */
+    public function scriptOrigin(): string
+    {
+        return 'https://' . $this->settings->get()['jsDomain'];
+    }
+
     public function scriptUrl(): string
     {
         return $this->assets->getUrl('Irios_Media::js/irios.js');

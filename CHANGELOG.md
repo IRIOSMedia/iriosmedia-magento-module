@@ -60,6 +60,8 @@ First release.
   one). Choosing a position fills in an empty Tag with that name; a typed Tag is never changed. The home page has no
   automatic position, because every home page is different: `home-main` and `home-secondary` are placed by hand with
   the widget, one for each device.
+- Ads show sooner: the page opens the connection to the IRIOS Media script domain in the `<head>` (preconnect), and on
+  a page with ads `irios-loader.js` is fetched while consent is being read instead of after it.
 - Every ad request (banners, videos and Sponsored Products) carries the store view's language, as IRIOS Media
   requires: its locale as language and region (`es-ES`), the language alone (`es`) if the region is not usable, and
   no ads (instead of an error) if there is no usable locale at all.

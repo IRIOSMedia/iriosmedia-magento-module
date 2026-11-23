@@ -95,6 +95,20 @@ export function positionTarget( position ) {
 
 export var displayPlaced = false;
 
+/**
+ * Whether this page will run a Display auction (an automatic position of its type, or a widget with a placement for
+ * this device), without placing anything: then irios-loader.js is fetched at once, while consent is being read.
+ */
+export function pageHasDisplay() {
+	var rows = ( Array.isArray( cfg.display ) ? cfg.display : [] ).filter( function ( r ) { return forThisDevice( r.device ); } );
+	var pageType = ( cfg.page || {} ).pageType;
+	var positions = pageType === 'CATEGORY' ? CATEGORY_POSITIONS : pageType === 'PRODUCT_DETAIL' ? PRODUCT_POSITIONS : [];
+	return rows.some( function ( r ) { return positions.indexOf( r.position ) !== -1; } ) ||
+		Array.prototype.some.call( document.querySelectorAll( '.irios-display[data-tag]' ), function ( widget ) {
+			return rows.some( function ( r ) { return r.tag === widget.getAttribute( 'data-tag' ); } );
+		} );
+}
+
 /** Slots of this page: the automatic positions of its type (once) and the widgets, for this device. */
 export function displaySlots() {
 	var rows = Array.isArray( cfg.display ) ? cfg.display : [];

@@ -862,6 +862,20 @@
     return null;
   }
   var displayPlaced = false;
+  function pageHasDisplay() {
+    var rows = (Array.isArray(cfg.display) ? cfg.display : []).filter(function(r) {
+      return forThisDevice(r.device);
+    });
+    var pageType = (cfg.page || {}).pageType;
+    var positions = pageType === "CATEGORY" ? CATEGORY_POSITIONS : pageType === "PRODUCT_DETAIL" ? PRODUCT_POSITIONS : [];
+    return rows.some(function(r) {
+      return positions.indexOf(r.position) !== -1;
+    }) || Array.prototype.some.call(document.querySelectorAll(".irios-display[data-tag]"), function(widget) {
+      return rows.some(function(r) {
+        return r.tag === widget.getAttribute("data-tag");
+      });
+    });
+  }
   function displaySlots() {
     var rows = Array.isArray(cfg.display) ? cfg.display : [];
     var pageType = (cfg.page || {}).pageType;
@@ -1331,7 +1345,16 @@
         }
       }
     });
+    try {
+      sponsored = (cfg.page || {}).pageType === "SEARCH" && cfg.sponsored && cfg.sponsored.units && cfg.sponsored.units.length;
+      if (sponsored || pageHasDisplay()) {
+        loadLoader().catch(function() {
+        });
+      }
+    } catch (e) {
+    }
     refresh();
   }
   var early;
+  var sponsored;
 })();

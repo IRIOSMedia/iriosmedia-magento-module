@@ -29,7 +29,7 @@ import { loadLoader } from './scripts.mjs';
 import { adUser, sessionId } from './session.mjs';
 import { renderSearchAds } from './search-ads.mjs';
 import { scanLiveSearch } from './live-search.mjs';
-import { renderDisplay } from './display.mjs';
+import { pageHasDisplay, renderDisplay } from './display.mjs';
 import './push.mjs';
 
 if ( shouldRun() ) {
@@ -71,6 +71,17 @@ if ( shouldRun() ) {
 			}
 		}
 	} );
+
+	// irios-loader.js is large: on a page with ads it is fetched now, at the same time as the consent, instead of
+	// after it. The auctions still wait for the consent (personalised or contextual).
+	try {
+		var sponsored = ( cfg.page || {} ).pageType === 'SEARCH' && cfg.sponsored && cfg.sponsored.units && cfg.sponsored.units.length;
+		if ( sponsored || pageHasDisplay() ) {
+			loadLoader().catch( function () {} ); // a failure is retried by the auction itself
+		}
+	} catch ( e ) {
+		// never break the storefront
+	}
 
 	refresh();
 }

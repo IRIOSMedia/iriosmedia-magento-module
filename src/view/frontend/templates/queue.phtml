@@ -2,9 +2,11 @@
 /**
  * IRIOS Media: a tiny inline script in the <head> that keeps the calls to window.IriosMagento made before the
  * module's deferred script loads (e.g. a consent platform calling setConsent() early). Through Magento's secure
- * renderer, so it is allowed by the Content Security Policy. Nothing when the integration is not configured.
+ * renderer, so it is allowed by the Content Security Policy. Plus a preconnect to the IRIOS Media script domain, so
+ * the connection is open when the ads are requested. Nothing when the integration is not configured.
  *
  * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
  * @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer
  * @var \Irios\Media\ViewModel\Storefront $viewModel
  */
@@ -14,3 +16,4 @@ if (!$viewModel->isEnabled()) {
 }
 ?>
 <?= /* @noEscape */ $secureRenderer->renderTag('script', [], \Irios\Media\ViewModel\Storefront::QUEUE_SCRIPT, false) ?>
+<link rel="preconnect" href="<?= $escaper->escapeUrl($viewModel->scriptOrigin()) ?>">

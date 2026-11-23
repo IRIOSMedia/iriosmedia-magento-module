@@ -146,6 +146,42 @@ describe("Display: the home page is placed by hand", () => {
   });
 });
 
+describe("Display: irios-loader.js is fetched at once on a page with ads", () => {
+  const ROWS = [{ tag: "home-main", format: "image", type: "banner", device: "desktop", id: 21, auth: "a", position: "" }];
+  const loaderRequested = (page) => page.scripts().some((src) => /irios-loader\.js$/.test(src));
+
+  it("with a widget of this device: requested before the consent is known, and still one auction", async () => {
+    const page = storefront({
+      config: { page: { pageType: "HOMEPAGE" }, display: ROWS },
+      body: '<div class="irios-display" data-tag="home-main" data-page-type="HOMEPAGE"></div>',
+      ads: () => [banner(21)],
+    });
+    expect(loaderRequested(page), "before the context answer").toBe(true);
+    await settle(150);
+    expect(page.auctions).toHaveLength(1);
+    expect(page.scripts().filter((src) => /irios-loader\.js$/.test(src))).toHaveLength(1);
+  });
+
+  it("not on a page without ads: no widget, or only one for the other device", async () => {
+    const none = storefront({ config: { page: { pageType: "HOMEPAGE" }, display: ROWS }, body: "<div>home</div>" });
+    expect(loaderRequested(none)).toBe(false);
+    width(375);
+    const other = storefront({
+      config: { page: { pageType: "HOMEPAGE" }, display: ROWS },
+      body: '<div class="irios-display" data-tag="home-main" data-page-type="HOMEPAGE"></div>',
+    });
+    expect(loaderRequested(other)).toBe(false);
+  });
+
+  it("on a category page with an automatic position", () => {
+    const page = storefront({
+      config: { page: { pageType: "CATEGORY", category: ["Men"] }, display: [{ ...ROWS[0], tag: "plp-top", position: "category_before_products" }] },
+      body: category(4),
+    });
+    expect(loaderRequested(page)).toBe(true);
+  });
+});
+
 describe("Display: the IRIOS Media Display widget", () => {
   it("resolves its tag with the configuration and uses its page type on pages the module does not classify", async () => {
     const page = storefront({
