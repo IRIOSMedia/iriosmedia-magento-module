@@ -81,6 +81,12 @@ function fakeScripts(sent, auctions, tracked, ads) {
     }
     if (node.tagName === "SCRIPT" && /irios-loader\.js$/.test(node.src)) {
       window.IriosLoader = function (request) {
+        // Like irios-loader.js: an auction with a banner, video or product ad unit needs a valid language
+        const pushOnly = (request.adUnits || []).every((u) => u.type === "push");
+        if (!pushOnly && (typeof request.language !== "string" || !/^[a-z]{2,3}(-[A-Z]{2,3})?$/.test(request.language))) {
+          auctions.rejected = (auctions.rejected || 0) + 1;
+          throw new TypeError("language is mandatory unless all adUnits are push");
+        }
         auctions.push(request);
         const responses = ads(request);
         this.getAds = (id) => Promise.resolve(responses.filter((r) => Number(r.adUnitId) === Number(id)));
@@ -160,6 +166,7 @@ export function storefront({ config, context = { consent: false, uids: [] }, bod
     storeId: 42,
     consentMode: "cookie_restriction",
     consentCookie: "irios_consent",
+    language: "es-ES",
     page: { pageType: "" },
     urls: { context: "/customer/section/load/?sections=irios", cards: "/irios/ads/cards/", revoke: "/irios/consent/revoke/" },
     ...config,

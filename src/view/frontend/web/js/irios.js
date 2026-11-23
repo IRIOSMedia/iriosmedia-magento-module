@@ -25,6 +25,22 @@
     var given = cfg && cfg.selectors && cfg.selectors[name];
     return typeof given === "string" && given.trim() ? given : fallback;
   }
+  var LANGUAGE_FORMAT = /^[a-z]{2,3}(-[A-Z]{2,3})?$/;
+  function normalizeLanguage(value) {
+    if (typeof value !== "string") {
+      return null;
+    }
+    var parts = value.trim().split(/[-_]/);
+    var language = parts[0].toLowerCase();
+    var tag = parts.length > 1 ? language + "-" + parts[1].toUpperCase() : language;
+    if (LANGUAGE_FORMAT.test(tag)) {
+      return tag;
+    }
+    return LANGUAGE_FORMAT.test(language) ? language : null;
+  }
+  function auctionLanguage() {
+    return normalizeLanguage(cfg && cfg.language);
+  }
   var SESSION_KEY = "irios_session_id";
   var api = null;
   function setApi(value) {
@@ -504,14 +520,15 @@
     units = (units || []).filter(function(u) {
       return u && u.adUnit && u.auth && u.positions && u.positions.length;
     });
-    if (!units.length || !term || !cfg.urls || !cfg.urls.cards) {
+    var language = auctionLanguage();
+    if (!units.length || !term || !language || !cfg.urls || !cfg.urls.cards) {
       return Promise.resolve(null);
     }
     return loadLoader().then(function() {
       var loader = new window.IriosLoader(Object.assign(adUser(pageType), {
         pageType: pageType,
         searchQuery: String(term).slice(0, 255),
-        language: cfg.language,
+        language: language,
         adUnits: units.map(function(u) {
           return { id: u.adUnit, auth: u.auth, type: "product", maxAds: u.positions.length };
         })
@@ -888,10 +905,11 @@
         return !!pageType;
       });
     }
-    if (!pageType) {
+    var language = auctionLanguage();
+    if (!pageType || !language) {
       return null;
     }
-    var context = { pageType: pageType };
+    var context = { pageType: pageType, language: language };
     if (pageType === "SEARCH") {
       context.searchQuery = String(page.searchQuery || "").trim().slice(0, 255);
       return context.searchQuery ? context : null;
@@ -920,7 +938,6 @@
     });
     loadLoader().then(function() {
       window.__iriosMagentoDisplay = new window.IriosLoader(Object.assign(adUser(context.pageType), context, {
-        language: cfg.language,
         adUnits: Object.keys(units).map(function(id) {
           return { id: Number(id), auth: units[id].auth, type: units[id].type };
         })

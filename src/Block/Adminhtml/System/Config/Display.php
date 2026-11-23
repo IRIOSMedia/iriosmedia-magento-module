@@ -10,7 +10,11 @@ use Magento\Backend\Block\Template\Context;
 use Magento\Config\Block\System\Config\Form\Field\FieldArray\AbstractFieldArray;
 use Magento\Framework\DataObject;
 
-/** Admin table of Display placements: tag, format (image or video), device, ad unit id, auth and automatic position. */
+/**
+ * Admin table of Display placements: tag, format (image or video), device, ad unit id, auth and automatic position.
+ * Each position shows its name in the common catalog (plp-top), which is also the name of its ad unit in IRIOS
+ * Media; the admin JS (Irios_Media/js/display-tags) puts it in an empty Tag when a position is chosen.
+ */
 class Display extends AbstractFieldArray
 {
     /** @var array<string, OptionsSelect> */
@@ -48,6 +52,14 @@ class Display extends AbstractFieldArray
         $position = (string) $row->getData('position');
         $selected['option_' . $this->select('position')->calcOptionHash($position)] = 'selected="selected"';
         $row->setData('option_extra_attrs', $selected);
+    }
+
+    /** The table, inside the element that starts the admin JS with the name of each position. */
+    protected function _toHtml(): string
+    {
+        $init = (string) json_encode(['Irios_Media/js/display-tags' => ['names' => DisplayPosition::AD_UNIT_NAMES]]);
+        return '<div class="irios-display-placements" data-mage-init="' . $this->_escaper->escapeHtmlAttr($init) . '">'
+            . parent::_toHtml() . '</div>';
     }
 
     private function select(string $column): OptionsSelect

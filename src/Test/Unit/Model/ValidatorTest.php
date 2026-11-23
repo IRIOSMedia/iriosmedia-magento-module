@@ -54,6 +54,17 @@ class ValidatorTest extends TestCase
         $this->assertCount(5, $result['errors']);
     }
 
+    public function testTheHomePageHasNoAutomaticPosition(): void
+    {
+        // Every home page is different: home-main and home-secondary are placed by hand (Manual only, the widget)
+        $result = Validator::display([
+            ['tag' => 'home-main', 'device' => 'desktop', 'ad_unit' => '1', 'auth' => 'a', 'position' => ''],
+            ['tag' => 'home-secondary', 'ad_unit' => '3', 'auth' => 'c', 'position' => 'home_secondary'],
+        ], true);
+        $this->assertSame(['home-main'], array_column($result['display'], 'tag'));
+        $this->assertSame(['Placement "home-secondary": unknown position "home_secondary"'], $result['errors']);
+    }
+
     public function testTheCategorySidebarIsDesktopOnly(): void
     {
         $rows = [

@@ -55,6 +55,14 @@ First release.
 - **Display (image and video)**: placements at the automatic positions of the category pages (sidebar, desktop only;
   top; in grid; bottom) and product pages (before the description; before the related products), per device, and the
   "IRIOS Media Display" widget for the home page, CMS pages and blocks, with its page type.
+- The Display positions follow the common catalog of every IRIOS Media integration, and the admin shows the name of
+  each one, which is also the name of its ad unit in IRIOS Media (`plp-top`, `pdp-main`…; `-mobile` for the mobile
+  one). Choosing a position fills in an empty Tag with that name; a typed Tag is never changed. The home page has no
+  automatic position, because every home page is different: `home-main` and `home-secondary` are placed by hand with
+  the widget, one for each device.
+- Every ad request (banners, videos and Sponsored Products) carries the store view's language, as IRIOS Media
+  requires: its locale as language and region (`es-ES`), the language alone (`es`) if the region is not usable, and
+  no ads (instead of an error) if there is no usable locale at all.
 - **Push notifications**: the service worker at `/irios-sw.js`, and the permission asked after a purchase (default)
   or after a number of pages, only with consent and not on sensitive pages, and not again for a number of days; the
   subscription is cancelled when consent is withdrawn.

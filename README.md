@@ -110,9 +110,9 @@ tracked, and that the events are sent. How the ads look depends on each theme's 
 storefront.
 
 To place the ads, the module has to find certain parts of your pages: the product listing, each product in it, the
-toolbar with sorting and pagination, the sidebar, the product tabs and the related products. It finds them by their
-CSS class, and out of the box it looks for the ones Luma uses. **If your theme is Luma or based on it, you don't need
-to do anything here.** If it can't find a part, that ad simply isn't shown: the store keeps working as usual.
+toolbar with sorting and pagination, the sidebar, the product tabs and the related products. It finds them by their CSS class, and out of the box it looks for the ones Luma uses. **If your theme is
+Luma or based on it, you don't need to do anything here.** If it can't find a part, that ad simply isn't shown: the
+store keeps working as usual.
 
 If your theme names those parts differently, you have two ways to fix it, and you can combine them.
 
@@ -143,7 +143,8 @@ id that only that part has, for example `.my-product-card`. You can check it in 
 
 **Option 2: place the Display ads by hand.** Display ads don't need the automatic positions. Set the placement's
 position to *Manual only* and put the **IRIOS Media Display** widget wherever you want it
-([Display](#display-image-and-video)). Then `listingControls`, `sidebar`, `productTabs` and `related` are not needed.
+([Display](#display-image-and-video)). Then `listingControls`, `sidebar`, `productTabs` and `related` are not
+needed.
 This doesn't work for Sponsored Products: they have to go inside the search results, so for them option 1 is the only
 one.
 
@@ -308,6 +309,14 @@ associated with the store.
 own listings are categories and search results, which already have their type. Add the widget to the CMS page or
 block of your landing, brand or selection page and choose "Merchandising" as its page type.
 
+### Language
+
+Every ad request also carries the store language, which IRIOS Media uses to choose ads meant for it. You do not set
+it anywhere: the module takes the locale of the store view (**Stores → Configuration → General → Locale Options**)
+as language and region, for example `es_ES` becomes `es-ES`. If the region is not a usable one, it sends the language
+alone (`es`). Banners, videos and Sponsored Products all use the same one. If the store view has no usable locale at
+all, the page shows no ads rather than failing; push notifications do not need it.
+
 ## Events
 
 Events tell IRIOS Media what shoppers do in the store. The module sends them only with consent:
@@ -425,14 +434,38 @@ Each placement of "Display (Image and Video)" has:
 - its ad unit;
 - optionally, an automatic position from this table:
 
-| Position | Where |
-|---|---|
-| Category: sidebar | End of the category sidebar (Luma: below the layered navigation). Desktop only, because on phones the sidebar is far below the products |
-| Category: top | Right above the products, after the top toolbar (count and sorting) |
-| Category: in grid | Inside the product grid, after product N ("Grid: after product", 6 by default), the full width of the grid |
-| Category: bottom | After the products, their toolbar and pagination |
-| Product: description | Before the product details tabs |
-| Product: related | Before the related (or upsell) products |
+| Position | Ad unit in IRIOS Media | Where |
+|---|---|---|
+| Category: top | `plp-top` | Right above the products, after the top toolbar (count and sorting) |
+| Category: in grid | `plp-in-grid` | Inside the product grid, after product N ("Grid: after product", 6 by default), the full width of the grid |
+| Category: bottom | `plp-bottom` | After the products, their toolbar and pagination |
+| Category: sidebar | `plp-sidebar` | End of the category sidebar (Luma: below the layered navigation). Desktop only, because on phones the sidebar is far below the products |
+| Product: description | `pdp-main` | Before the product details tabs |
+| Product: related | `pdp-secondary` | Before the related (or upsell) products |
+
+**Matching a placement with its ad unit.** These positions are the same in every IRIOS Media integration, and the ad
+units in IRIOS Media are named after them: `plp-top` for the banner above the category products, and `plp-top-mobile`
+for the one shown on phones. The admin shows that name next to each position, for example "Category: top (plp-top)".
+When you choose a position and the row's Tag is still empty, the Tag is filled in with that name (`plp-top-mobile` if
+the row's device is Mobile). A Tag you type yourself is never changed. For example, a banner above the category
+products with one creative for computers and another for phones is two rows: Tag `plp-top`, Device Desktop, Position
+"Category: top", with the ad unit `plp-top`; and Tag `plp-top-mobile`, Device Mobile, the same position, with the ad
+unit `plp-top-mobile`.
+
+**The home page is always placed by hand.** Every home page is different (a big photo, a slider, blocks of
+products…), so there is no automatic position that would suit them all. You decide where its banners go:
+
+1. Add the rows with Position *Manual only*: Tag `home-main`, Device Desktop, with the ad unit `home-main`; and Tag
+   `home-main-mobile`, Device Mobile, with the ad unit `home-main-mobile`. Do the same with `home-secondary` for a
+   second spot, for example at the end of the page.
+2. In the home page (Content → Pages → Home Page) or in one of its blocks, put two **IRIOS Media Display** widgets
+   together where you want the banner, one with each tag and Page type *Home page*. Each one only shows on its own
+   device, so the shopper sees one banner. For example, right below the main photo:
+
+   ```
+   {{widget type="Irios\Media\Block\Widget\Display" tag="home-main" page_type="HOMEPAGE"}}
+   {{widget type="Irios\Media\Block\Widget\Display" tag="home-main-mobile" page_type="HOMEPAGE"}}
+   ```
 
 **Placing a banner by hand.** You can also place any placement by hand, using its tag, with the **IRIOS Media
 Display** widget. Add the widget in Content → Widgets, or with the widget button of the CMS editor. You can use it on

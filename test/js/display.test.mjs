@@ -113,6 +113,39 @@ describe("Display: automatic positions", () => {
   });
 });
 
+describe("Display: the home page is placed by hand", () => {
+  const HOME_ROWS = [
+    { tag: "home-main", format: "image", type: "banner", device: "desktop", id: 21, auth: "a", position: "" },
+    { tag: "home-main-mobile", format: "image", type: "banner", device: "mobile", id: 22, auth: "b", position: "" },
+  ];
+  const home = '<main id="maincontent"><div class="column main"><div class="hero">hero</div>' +
+    '<div class="irios-display" data-tag="home-main" data-page-type="HOMEPAGE"></div>' +
+    '<div class="irios-display" data-tag="home-main-mobile" data-page-type="HOMEPAGE"></div><div class="cms-block">blocks</div></div></main>';
+
+  it("on desktop: only the home-main widget, where the store put it, in one HOMEPAGE auction", async () => {
+    const page = storefront({ config: { page: { pageType: "HOMEPAGE" }, display: HOME_ROWS }, body: home, ads: () => [banner(21)] });
+    await settle(150);
+    expect(page.auctions).toHaveLength(1);
+    expect(page.auctions[0]).toMatchObject({ pageType: "HOMEPAGE", adUnits: [{ id: 21 }] });
+    expect(document.querySelector(".hero").nextElementSibling.querySelector(".irios-banner").getAttribute("data-ad-unit")).toBe("21");
+  });
+
+  it("on mobile: only the home-main-mobile widget", async () => {
+    width(375);
+    const page = storefront({ config: { page: { pageType: "HOMEPAGE" }, display: HOME_ROWS }, body: home, ads: () => [banner(22)] });
+    await settle(150);
+    expect(page.auctions[0].adUnits.map((u) => u.id)).toEqual([22]);
+    expect(document.querySelector(".irios-banner[data-ad-unit='21']")).toBeNull();
+  });
+
+  it("no automatic position on the home page: a row without a widget is not shown", async () => {
+    const page = storefront({ config: { page: { pageType: "HOMEPAGE" }, display: HOME_ROWS }, body: '<main id="maincontent"><div class="column main">hero</div></main>', ads: () => [banner(21)] });
+    await settle(150);
+    expect(page.auctions).toEqual([]);
+    expect(document.querySelector(".irios-banner")).toBeNull();
+  });
+});
+
 describe("Display: the IRIOS Media Display widget", () => {
   it("resolves its tag with the configuration and uses its page type on pages the module does not classify", async () => {
     const page = storefront({

@@ -1,17 +1,19 @@
 import { adInfoButton } from './ad-info.mjs';
-import { cfg, selector, state } from './config.mjs';
+import { auctionLanguage, cfg, selector, state } from './config.mjs';
 import { loadLoader } from './scripts.mjs';
 import { ITEM_SELECTOR, findGrid } from './search-ads.mjs';
 import { adUser } from './session.mjs';
 
 // ---- Display (image and video) ----------------------------------------------------------------------------------
 //
-// Placements of "Display (Image and Video)": at the automatic positions of the common catalog (category: sidebar,
-// inside the grid after product N, after the products; product page: before the description, before the related
-// products) and wherever the "IRIOS Media Display" widget is placed (by tag, with an optional page type for pages
-// the module does not classify). One auction with every ad unit of the page and the page as context; the loader
-// renders an image or a video player depending on the ad unit type, into the slot of the <script> that calls
-// render() (document.currentScript). Only placements for this device (desktop from 768 px).
+// Placements of "Display (Image and Video)": at the automatic positions of the common catalog (category: above the
+// products, inside the grid after product N, after the products, sidebar; product page: before the description,
+// before the related products) and wherever the "IRIOS Media Display" widget is placed (by tag, with an optional page
+// type for pages the module does not classify). The home page has no automatic position: every home page is
+// different, so its placements (home-main, home-secondary…) are placed by hand with the widget. One auction with
+// every ad unit of the page and the page as context; the loader renders an image or a video player depending on the
+// ad unit type, into the slot of the <script> that calls render() (document.currentScript). Only placements for this
+// device (desktop from 768 px).
 
 export var DESKTOP_FROM = 768;
 export var CATEGORY_POSITIONS = [ 'category_sidebar', 'category_before_products', 'category_in_grid', 'category_after_products' ];
@@ -20,7 +22,6 @@ export var SIDEBAR_SELECTOR = selector( 'sidebar', '.sidebar.sidebar-main, .side
 export var LISTING_CONTROLS_SELECTOR = selector( 'listingControls', '.toolbar, .toolbar-products, .pages' );
 export var PRODUCT_TABS_SELECTOR = selector( 'productTabs', '.product.info.detailed, .product-info-detailed, #product-details, #description' );
 export var RELATED_SELECTOR = selector( 'related', '.block.related, .block.upsell, section.related, .related.products' );
-
 export function forThisDevice( device ) {
 	return ! device || device === 'all' || ( window.innerWidth >= DESKTOP_FROM ) === ( device === 'desktop' );
 }
@@ -130,9 +131,10 @@ export function displaySlots() {
 }
 
 /**
- * IRIOS page context of the auction: the page type and what that type requires (the search for SEARCH, the
- * category path for CATEGORY and PRODUCT_DETAIL). On a page the module does not classify, the page type of a
- * widget. null without a type, or without what it requires: then no ads are requested.
+ * IRIOS page context of the auction: the page type, the store's language and what that type requires (the search
+ * for SEARCH, the category path for CATEGORY and PRODUCT_DETAIL). On a page the module does not classify, the page
+ * type of a widget. null without a type, without a valid language or without what the type requires: then no ads
+ * are requested.
  */
 export function displayContext( slots ) {
 	var page = cfg.page || {};
@@ -143,10 +145,12 @@ export function displayContext( slots ) {
 			return !! pageType;
 		} );
 	}
-	if ( ! pageType ) {
+	// irios-loader.js rejects a banner or video auction without a valid language: without one, no auction
+	var language = auctionLanguage();
+	if ( ! pageType || ! language ) {
 		return null;
 	}
-	var context = { pageType: pageType };
+	var context = { pageType: pageType, language: language };
 	if ( pageType === 'SEARCH' ) {
 		context.searchQuery = String( page.searchQuery || '' ).trim().slice( 0, 255 );
 		return context.searchQuery ? context : null;
@@ -174,7 +178,6 @@ export function renderDisplay() {
 	} );
 	loadLoader().then( function () {
 		window.__iriosMagentoDisplay = new window.IriosLoader( Object.assign( adUser( context.pageType ), context, {
-			language: cfg.language,
 			adUnits: Object.keys( units ).map( function ( id ) {
 				return { id: Number( id ), auth: units[ id ].auth, type: units[ id ].type };
 			} ),

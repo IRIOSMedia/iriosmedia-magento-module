@@ -1,5 +1,5 @@
 import { addLabel, trackAd } from './ad-info.mjs';
-import { cfg, selector } from './config.mjs';
+import { auctionLanguage, cfg, selector } from './config.mjs';
 import { formKey } from './revoke.mjs';
 import { loadLoader } from './scripts.mjs';
 import { adUser } from './session.mjs';
@@ -102,7 +102,9 @@ export function requestAds( units, pageType, term, layout ) {
 	units = ( units || [] ).filter( function ( u ) {
 		return u && u.adUnit && u.auth && u.positions && u.positions.length;
 	} );
-	if ( ! units.length || ! term || ! cfg.urls || ! cfg.urls.cards ) {
+	// Same language as every other auction; irios-loader.js rejects a product auction without a valid one
+	var language = auctionLanguage();
+	if ( ! units.length || ! term || ! language || ! cfg.urls || ! cfg.urls.cards ) {
 		return Promise.resolve( null );
 	}
 	return loadLoader()
@@ -110,7 +112,7 @@ export function requestAds( units, pageType, term, layout ) {
 			var loader = new window.IriosLoader( Object.assign( adUser( pageType ), {
 				pageType: pageType,
 				searchQuery: String( term ).slice( 0, 255 ),
-				language: cfg.language,
+				language: language,
 				adUnits: units.map( function ( u ) {
 					return { id: u.adUnit, auth: u.auth, type: 'product', maxAds: u.positions.length };
 				} ),

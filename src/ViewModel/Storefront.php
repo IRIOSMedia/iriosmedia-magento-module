@@ -65,7 +65,12 @@ JS;
             'storeId' => $settings['storeId'],
             'consentMode' => $settings['consentMode'],
             'consentCookie' => \Irios\Media\Model\Consent::COOKIE,
-            'language' => self::language((string) $this->locale->getLocale()),
+            // Language of every banner, video and Sponsored Products auction: this store view's locale, else the
+            // locale configured for it (General > Locale Options); null only if neither has a language
+            'language' => self::language(
+                (string) $this->locale->getLocale(),
+                (string) $this->scopeConfig->getValue('general/locale/code', ScopeInterface::SCOPE_STORE)
+            ),
             'page' => $this->pageResolver->context(),
             // Sensitive categories (Model\Sensitivity): on a sensitive page no event is sent and ads go without
             // identifiers; with "searches", so do the search results and the live search
@@ -161,11 +166,23 @@ JS;
         return $this->assets->getUrl('Irios_Media::js/irios.js');
     }
 
-    /** Magento locale (es_ES) as BCP 47 (es-ES), the format irios-loader.js expects; null if it cannot be converted. */
-    public static function language(string $locale): ?string
+    /**
+     * First usable Magento locale as the language irios-loader.js requires for banner, video and product auctions:
+     * es_ES → es-ES; a region it does not accept (es_419) → the language alone (es). Null if none has a language:
+     * then the storefront requests no ads instead of having the loader reject the auction.
+     */
+    public static function language(string ...$locales): ?string
     {
-        $parts = explode('_', trim($locale));
-        $tag = strtolower($parts[0]) . (isset($parts[1]) ? '-' . strtoupper($parts[1]) : '');
-        return preg_match('/^[a-z]{2,3}(-[A-Z]{2,3})?$/', $tag) === 1 ? $tag : null;
+        foreach ($locales as $locale) {
+            $parts = preg_split('/[_-]/', trim($locale));
+            $language = strtolower($parts[0]);
+            $tag = $language . (isset($parts[1]) ? '-' . strtoupper($parts[1]) : '');
+            foreach ([$tag, $language] as $candidate) {
+                if (preg_match('/^[a-z]{2,3}(-[A-Z]{2,3})?$/', $candidate) === 1) {
+                    return $candidate;
+                }
+            }
+        }
+        return null;
     }
 }
