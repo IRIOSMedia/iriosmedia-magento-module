@@ -5,7 +5,7 @@ namespace Irios\Media\Api;
 
 /**
  * Read-only API for the IRIOS Media sync service (REST, resource Irios_Media::feed), scoped to the store view of the
- * URL (/rest/<store code>/V1/irios-media/prices).
+ * URL (/rest/<store code>/V1/irios-media/v1/prices).
  *
  * The standard catalog API gives each product's price as it was entered in the admin: with tax when the store enters
  * prices including tax, without it otherwise. IRIOS Media wants the price the shopper sees in the catalog. This API

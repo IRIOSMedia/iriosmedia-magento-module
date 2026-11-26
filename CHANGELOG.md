@@ -40,13 +40,14 @@ First release.
   logged-in customer, their hashed identifiers), once per withdrawal. A daily cron job,
   `irios_media_purge_revocations`, deletes the withdrawals the storefront has not sent for 90 days.
 - REST API for the IRIOS Media sync service (ACL resource `Irios_Media::feed`, no access to Sales or Customers
-  needed), with the identifiers already hashed in the store:
-  - `GET /V1/irios-media/orders` and `/V1/irios-media/orders/:id`: paid orders, with their amounts with and without
+  needed), with the identifiers already hashed in the store. The API is versioned (`irios-media/v1`), so that a
+  breaking change comes as a new version and does not break stores already connected:
+  - `GET /V1/irios-media/v1/orders` and `/V1/irios-media/v1/orders/:id`: paid orders, with their amounts with and without
     tax and their lines;
-  - `GET /V1/irios-media/customers`: registered customers whose latest answer about consent is yes, with or without
+  - `GET /V1/irios-media/v1/customers`: registered customers whose latest answer about consent is yes, with or without
     orders;
-  - `GET /V1/irios-media/revocations`: consent withdrawals, for the sync service to erase the shopper in IRIOS Media;
-  - `GET /V1/irios-media/prices`: the store view's tax settings and the rate of each product tax class, so that
+  - `GET /V1/irios-media/v1/revocations`: consent withdrawals, for the sync service to erase the shopper in IRIOS Media;
+  - `GET /V1/irios-media/v1/prices`: the store view's tax settings and the rate of each product tax class, so that
     prices reach IRIOS Media as shoppers see them in the catalog.
 - **Sponsored Products** in the search results, with the theme's own product cards (Luma and Hyvä), the "Sponsored"
   label and "About this ad"; and in live search dropdowns that list products (at most one, at the top).

@@ -1,32 +1,32 @@
 <?xml version="1.0"?>
 <routes xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Webapi:etc/webapi.xsd">
     <!-- IRIOS Media sync service: hashed identifiers only (see Api/FeedInterface) -->
-    <route url="/V1/irios-media/orders" method="GET">
+    <route url="/V1/irios-media/v1/orders" method="GET">
         <service class="Irios\Media\Api\FeedInterface" method="orders"/>
         <resources>
             <resource ref="Irios_Media::feed"/>
         </resources>
     </route>
-    <route url="/V1/irios-media/orders/:id" method="GET">
+    <route url="/V1/irios-media/v1/orders/:id" method="GET">
         <service class="Irios\Media\Api\FeedInterface" method="order"/>
         <resources>
             <resource ref="Irios_Media::feed"/>
         </resources>
     </route>
-    <route url="/V1/irios-media/customers" method="GET">
+    <route url="/V1/irios-media/v1/customers" method="GET">
         <service class="Irios\Media\Api\FeedInterface" method="customers"/>
         <resources>
             <resource ref="Irios_Media::feed"/>
         </resources>
     </route>
-    <route url="/V1/irios-media/revocations" method="GET">
+    <route url="/V1/irios-media/v1/revocations" method="GET">
         <service class="Irios\Media\Api\FeedInterface" method="revocations"/>
         <resources>
             <resource ref="Irios_Media::feed"/>
         </resources>
     </route>
     <!-- Tax settings and rates, so that the sync service sends the catalog prices as the shopper sees them -->
-    <route url="/V1/irios-media/prices" method="GET">
+    <route url="/V1/irios-media/v1/prices" method="GET">
         <service class="Irios\Media\Api\PricesInterface" method="prices"/>
         <resources>
             <resource ref="Irios_Media::feed"/>

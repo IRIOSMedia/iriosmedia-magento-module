@@ -5,7 +5,7 @@ namespace Irios\Media\Api;
 
 /**
  * Read-only API for the IRIOS Media sync service (REST, resource Irios_Media::feed), scoped to the store view of the
- * URL (/rest/<store code>/V1/irios-media/...). The shopper's identifiers leave the store already hashed (SHA-256 of
+ * URL (/rest/<store code>/V1/irios-media/v1/...). The shopper's identifiers leave the store already hashed (SHA-256 of
  * the normalized email and of the phone in E.164) and only for orders placed with IRIOS consent: the sync service never
  * receives names, emails, phones, addresses or IP addresses. When a shopper withdraws consent, the revocation lists
  * their hashed uids so that the sync service erases them in IRIOS Media. The integration token needs no access to Sales or

@@ -272,7 +272,7 @@ consent), the module:
    a logged-in customer, their hashed identifiers (never an email or a phone in the clear);
 2. then forgets the shopper in the browser: the IRIOS cookies, the session ID and the push subscription.
 
-The IRIOS Media sync service reads these withdrawals (`GET irios-media/revocations`, see
+The IRIOS Media sync service reads these withdrawals (`GET irios-media/v1/revocations`, see
 [Purchases and customers](#purchases-and-customers-irios-media-sync-service)) and erases the shopper in IRIOS Media.
 The store reads the IRIOS browser ID from the shopper's own cookie, and records a withdrawal only when the store no
 longer has their consent. The same withdrawal is recorded once.
@@ -383,7 +383,7 @@ When something is sensitive, the module handles it like this:
 | Live search, with sensitive searches | Its ad is requested without identifiers. |
 | Push notifications | The permission is not asked on a sensitive page. It waits for the next page. |
 | Checkout steps | Sent, because they carry no product and no category. The cart and the checkout are never sensitive pages. |
-| Sync API (`irios-media/orders`) | Orders with any sensitive product are left out (`orders/:id` answers not found), so the purchase never reaches IRIOS Media. Because of this, a page of the list may hold fewer orders than the limit; just follow `next_cursor` as usual. Customers and the catalog are not affected. |
+| Sync API (`irios-media/v1/orders`) | Orders with any sensitive product are left out (`orders/:id` answers not found), so the purchase never reaches IRIOS Media. Because of this, a page of the list may hold fewer orders than the limit; just follow `next_cursor` as usual. Customers and the catalog are not affected. |
 
 When the module cannot check something, it treats it as sensitive. This covers a product that does not exist anymore
 (an order line of a deleted product), a category page whose category cannot be read, and a catalog that cannot be
@@ -548,13 +548,17 @@ sends each purchase once. That API gives the shopper's identifiers **already has
 normalized email and of the phone in E.164, with the same rules as the storefront. So names, emails, phones, addresses
 and IP addresses never leave Magento.
 
+The API has its own version, the `v1` after `irios-media` (the `V1` before it is Magento's REST API version). A change
+that could break the sync service, such as removing a field, will come as a new version (`v2`), and `v1` keeps working
+until the sync service no longer uses it. New optional fields can be added to `v1`.
+
 | Endpoint (`/rest/<store code>/V1/...`) | Returns |
 |---|---|
-| `GET irios-media/orders?updatedSince=&cursor=&limit=` | Paid orders (`processing`, `complete`) of the store view: number, dates, consent, amounts and lines (the variant of a configurable). Only with consent: the hashed identifiers, the IRIOS browser ID and the billing country, region and postcode. Never an order with a product of a [sensitive category](#sensitive-categories). |
-| `GET irios-media/orders/:id` | One paid order (not found if it has a sensitive product) |
-| `GET irios-media/customers?updatedSince=&cursor=&limit=` | Registered customers of the store view's website whose latest answer about consent is yes, with or without orders: customer ID, hashed identifiers and billing country, region and postcode |
-| `GET irios-media/revocations?updatedSince=&cursor=&limit=` | Consent withdrawals in any store view of the website, oldest first: `{"id", "revoked_at", "uids": {"crm", "email_sha256", "phone_sha256", "browser_id"}}`, each uid only when known. The sync service erases those uids in IRIOS Media |
-| `GET irios-media/prices` | The store view's tax settings and the tax rate of each product tax class, so that prices go to IRIOS Media as shoppers see them ([Prices](#prices-with-or-without-tax)) |
+| `GET irios-media/v1/orders?updatedSince=&cursor=&limit=` | Paid orders (`processing`, `complete`) of the store view: number, dates, consent, amounts and lines (the variant of a configurable). Only with consent: the hashed identifiers, the IRIOS browser ID and the billing country, region and postcode. Never an order with a product of a [sensitive category](#sensitive-categories). |
+| `GET irios-media/v1/orders/:id` | One paid order (not found if it has a sensitive product) |
+| `GET irios-media/v1/customers?updatedSince=&cursor=&limit=` | Registered customers of the store view's website whose latest answer about consent is yes, with or without orders: customer ID, hashed identifiers and billing country, region and postcode |
+| `GET irios-media/v1/revocations?updatedSince=&cursor=&limit=` | Consent withdrawals in any store view of the website, oldest first: `{"id", "revoked_at", "uids": {"crm", "email_sha256", "phone_sha256", "browser_id"}}`, each uid only when known. The sync service erases those uids in IRIOS Media |
+| `GET irios-media/v1/prices` | The store view's tax settings and the tax rate of each product tax class, so that prices go to IRIOS Media as shoppers see them ([Prices](#prices-with-or-without-tax)) |
 
 Lists are ordered by update time (`revoked_at` for withdrawals) and paginated with `next_cursor`. Magento wraps the
 response in a one-element list: `[{"data": [...], "next_cursor": "..."}]`.
@@ -567,7 +571,7 @@ A customer does not need to buy anything to be sent. For example, a shopper regi
 while logged in, and leaves without buying: the next time the sync service asks for the customers changed since its
 last read, that customer is in the list. The moment their answer turns yes counts as a change of the customer, just
 like editing their account. If they withdraw consent later, they are no longer listed, and their withdrawal goes to
-IRIOS Media through `irios-media/revocations`.
+IRIOS Media through `irios-media/v1/revocations`.
 
 **Amounts of an order.** All amounts are in the order currency, with two decimals. IRIOS Media wants the amounts
 without tax and all the tax apart, so each order gives both forms:
@@ -606,7 +610,7 @@ Magento's catalog API gives the price as you typed it in the admin. That is not 
 For example, a store enters its prices without tax (Stores → Configuration → Sales → Tax → Calculation Settings →
 Catalog Prices: Excluding Tax) but shows them with tax (Price Display Settings → Display Product Prices In Catalog:
 Including Tax). A T-shirt entered at 10.00 with 21% VAT is shown at 12.10. The sync service needs your tax settings
-and rates to send 12.10, and it reads them from `GET irios-media/prices`:
+and rates to send 12.10, and it reads them from `GET irios-media/v1/prices`:
 
 ```json
 [{
@@ -656,7 +660,7 @@ Step by step:
 2. In the **API** tab, set Resource Access to Custom, and tick only the resources above.
 3. Click **Save**, then **Activate** → **Allow**. Magento shows four values; you only need the **Access Token**.
 4. Check it: `curl -H "Authorization: Bearer <access token>"
-   "https://<store>/rest/<store code>/V1/irios-media/orders?limit=1"` should answer `[{"data": [...], ...}]`. If you
+   "https://<store>/rest/<store code>/V1/irios-media/v1/orders?limit=1"` should answer `[{"data": [...], ...}]`. If you
    get "The consumer isn't authorized", either the standalone Bearer setting above is off or a resource is missing.
 
 ### What to send IRIOS Media

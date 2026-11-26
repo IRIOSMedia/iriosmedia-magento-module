@@ -15,7 +15,7 @@ use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
 
-/** GET /V1/irios-media/revocations: what the sync service erases in IRIOS Media, with the same paging as the rest. */
+/** GET /V1/irios-media/v1/revocations: what the sync service erases in IRIOS Media, with the same paging as the rest. */
 class FeedRevocationsTest extends TestCase
 {
     private const UID = '3f2b1c9e-8a7d-4e6f-9b0a-1c2d3e4f5a6b';
