@@ -48,7 +48,13 @@ First release.
     orders;
   - `GET /V1/irios-media/v1/revocations`: consent withdrawals, for the sync service to erase the shopper in IRIOS Media;
   - `GET /V1/irios-media/v1/prices`: the store view's tax settings and the rate of each product tax class, so that
-    prices reach IRIOS Media as shoppers see them in the catalog.
+    prices reach IRIOS Media as shoppers see them in the catalog;
+  - `GET /V1/irios-media/v1/sync`: where the stock notices go and the secret they are signed with.
+- **Stock notices.** When an order is placed, the module tells the sync service which products it took stock from
+  (`POST https://<IRIOS Media domain>/v1/webhooks/magento/<Store ID>`), so a product that runs out stops being
+  advertised within seconds. Nothing to configure: the notice is signed with a secret the module generates (encrypted
+  in `core_config_data`), which the sync service reads with `GET /V1/irios-media/v1/sync`. A 2-second timeout, and a
+  failure never stops the order.
 - **Sponsored Products** in the search results, with the theme's own product cards (Luma and Hyvä), the "Sponsored"
   label and "About this ad"; and in live search dropdowns that list products (at most one, at the top).
   Adding a sponsored card to the cart sends the form key of the shopper's form_key cookie, also on the first page of

@@ -559,6 +559,7 @@ until the sync service no longer uses it. New optional fields can be added to `v
 | `GET irios-media/v1/customers?updatedSince=&cursor=&limit=` | Registered customers of the store view's website whose latest answer about consent is yes, with or without orders: customer ID, hashed identifiers and billing country, region and postcode |
 | `GET irios-media/v1/revocations?updatedSince=&cursor=&limit=` | Consent withdrawals in any store view of the website, oldest first: `{"id", "revoked_at", "uids": {"crm", "email_sha256", "phone_sha256", "browser_id"}}`, each uid only when known. The sync service erases those uids in IRIOS Media |
 | `GET irios-media/v1/prices` | The store view's tax settings and the tax rate of each product tax class, so that prices go to IRIOS Media as shoppers see them ([Prices](#prices-with-or-without-tax)) |
+| `GET irios-media/v1/sync` | Where the module sends its [stock notices](#stock-notices) for the store view and the secret it signs them with: `[{"webhook_url", "webhook_secret"}]`, both null when IRIOS Media is not set up there |
 
 Lists are ordered by update time (`revoked_at` for withdrawals) and paginated with `next_cursor`. Magento wraps the
 response in a one-element list: `[{"data": [...], "next_cursor": "..."}]`.
@@ -599,6 +600,24 @@ Each line has `price` (unit price with tax, before discounts) and `price_after_d
 When an order is placed from the checkout, the module records whether there was consent. With consent, it also
 records the IRIOS browser ID (the irs1P cookie). It keeps both in its own table, `irios_media_order`. Magento core
 tables are not altered, and the row is deleted together with the order.
+
+### Stock notices
+
+**Stock changes from sales reach IRIOS Media within seconds.** When an order is placed, the module tells the sync
+service which products it took stock from (only their IDs), so a product that runs out stops being advertised right
+away instead of at the next periodic read, a few minutes later. For example, a shopper buys the last size M of a
+T-shirt: seconds later, IRIOS Media knows it is out of stock and stops showing it in ads.
+
+There is nothing to configure. The notice goes to `https://<IRIOS Media domain>/v1/webhooks/magento/<Store ID>` of the
+store view of the order, with the IDs of its products (for a configurable product, the configurable and the simple
+product sold). It is signed with a secret the module generates the first time and keeps encrypted in
+`core_config_data` (`irios_media/sync/secret`). The sync service reads that secret from `GET irios-media/v1/sync`
+with the integration token it already has, so nobody copies it by hand.
+
+It is sent for every order, with or without the shopper's consent: it carries catalog data, not the shopper's. It
+covers the storefront, REST and GraphQL checkouts, multishipping and orders created in the admin. The notice has a
+2-second timeout and never stops an order: if it fails, it is logged as a warning and the periodic read still catches
+the change.
 
 ### Prices: with or without tax
 

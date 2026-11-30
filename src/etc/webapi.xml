@@ -32,4 +32,11 @@
             <resource ref="Irios_Media::feed"/>
         </resources>
     </route>
+    <!-- Where the module sends its stock notices and the secret it signs them with (Model/StockNotice) -->
+    <route url="/V1/irios-media/v1/sync" method="GET">
+        <service class="Irios\Media\Api\SyncInterface" method="sync"/>
+        <resources>
+            <resource ref="Irios_Media::feed"/>
+        </resources>
+    </route>
 </routes>
