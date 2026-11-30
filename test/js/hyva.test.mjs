@@ -2,8 +2,8 @@
 // jQuery nor RequireJS on the page. The module is a plain script precisely so that it works there, and these tests
 // are what says it does: the ads are placed, the events are sent, and nothing is left hanging.
 //
-// The theme itself is commercial and is not installed here, so what is reproduced is what makes a Hyvä page
-// different from a Luma one. What this cannot show is how the theme's own CSS lays the ads out.
+// The listing markup is the one of Hyvä's default theme (1.5): a <ul> grid in which each product card,
+// form.product-item, has a <li> of its own. What this cannot show is how the theme's own CSS lays the ads out.
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { productAd, settle, storefront } from "./harness.mjs";
 
@@ -26,29 +26,27 @@ beforeEach(() => {
   window.Alpine = { start() {}, data() {}, store() {} };
 });
 
-/** A product of a Hyvä listing: Tailwind classes, no Luma ids, the form driven by Alpine. */
+/** A product of a Hyvä listing: its card is the add to cart form, inside a <li> of its own, driven by Alpine. */
 function item(id, name) {
-  return `<li class="item product product-item">
-    <div class="product-item-info flex flex-col h-full w-full">
-      <a href="http://localhost:3000/p${id}.html" class="product photo product-item-photo"><img src="/i${id}.jpg" alt="${name}"></a>
-      <div class="product details product-item-details flex flex-col h-full">
-        <strong class="product name product-item-name"><a class="product-item-link" href="http://localhost:3000/p${id}.html">${name}</a></strong>
+  return `<li class="flex flex-col">
+    <form method="post" action="/checkout/cart/add/product/${id}/" class="item product product-item product_addtocart_form card card-interactive grow flex flex-col w-full" x-data="initAddToCart()">
+      <input type="hidden" name="product" value="${id}">
+      <a href="http://localhost:3000/p${id}.html" class="product photo product-item-photo block mx-auto mb-3"><img src="/i${id}.jpg" alt="${name}" class="product-image-photo"></a>
+      <div class="product-info flex flex-col grow">
+        <div class="mt-2 mb-1 font-semibold text-lg text-center"><a class="product-item-link" href="http://localhost:3000/p${id}.html">${name}</a></div>
         <div class="price-box price-final_price" data-product-id="${id}"><span class="price">${id},00 €</span></div>
-        <form x-data="initAddToCart()" @submit.prevent="addToCart($event)" action="/checkout/cart/add/product/${id}/">
-          <input type="hidden" name="product" value="${id}">
-          <button type="submit" class="action primary tocart">Add to Cart</button>
-        </form>
+        <button type="submit" class="btn btn-primary">Add to Cart</button>
       </div>
-    </div>
+    </form>
   </li>`;
 }
 
-const results = (ids) =>
-  `<div class="search results">
-    <div class="products wrapper grid products-grid">
-      <ol class="products list items product-items grid grid-cols-2 md:grid-cols-4 gap-4">${ids.map((id) => item(id, "Organic " + id)).join("")}</ol>
-    </div>
+const list = (ids, prefix) =>
+  `<div class="products wrapper mode-grid products-grid">
+    <ul class="mx-auto pt-4 pb-12 grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">${ids.map((id) => item(id, prefix + " " + id)).join("")}</ul>
   </div>`;
+
+const results = (ids) => `<div class="search results">${list(ids, "Organic")}</div>`;
 
 const SEARCH = { pageType: "SEARCH", searchQuery: "bag" };
 const UNITS = { units: [{ adUnit: 7, auth: "a", positions: [1, 3] }], label: "Advertisement" };
@@ -59,13 +57,13 @@ function cards(url) {
   const ids = url.searchParams.get("ids").split(",");
   return {
     cards: ids.map((id) => ({ id, productId: Number(id) })),
-    html: `<ol class="products list items product-items">${ids.map((id) => item(Number(id), "Ad " + id)).join("")}</ol>`,
+    html: list(ids.map(Number), "Ad"),
   };
 }
 
-/** Id of each visible row of the listing, with "*" if it is an ad. */
+/** Id of each visible cell of the listing, with "*" if it is an ad. */
 const grid = () =>
-  [...document.querySelectorAll(".product-items > li")]
+  [...document.querySelectorAll(".products-grid > ul > li")]
     .filter((li) => li.style.display !== "none")
     .map((li) => li.querySelector("[data-product-id]").getAttribute("data-product-id") + (li.classList.contains("irios-sponsored") ? "*" : ""));
 
@@ -171,10 +169,53 @@ describe("Hyvä: a storefront with no jQuery and no RequireJS", () => {
     expect(window.require).toBeUndefined();
   });
 
+  it("the ad goes into the grid as a cell of its own and the organic cell of the same product is hidden", async () => {
+    storefront({
+      config: { page: SEARCH, sponsored: UNITS, adInfo: AD_INFO },
+      context: WITH_CONSENT,
+      body: results([1, 2, 3]),
+      ads: () => [productAd(7, 2, 0)],
+      cards,
+    });
+    await settle(150);
+
+    const ad = document.querySelector(".irios-sponsored");
+    expect(ad.tagName, "the <li> with the card, not the card alone").toBe("LI");
+    expect(ad.parentElement.tagName).toBe("UL");
+    expect(ad.querySelector("form.product-item")).not.toBeNull();
+    expect(grid()).toEqual(["2*", "1", "3"]);
+    expect(document.querySelectorAll("li > li, form form"), "nothing nested inside a product").toHaveLength(0);
+  });
+
+  it("category page: the in-grid banner is a cell of the grid after product N", async () => {
+    const store = storefront({
+      config: {
+        page: { pageType: "CATEGORY", category: ["Men", "Hoodies"] },
+        display: [{ tag: "plp-in-grid", format: "image", type: "banner", device: "all", id: 12, auth: "g", position: "category_in_grid" }],
+        displayInGridAfter: 2,
+      },
+      context: WITH_CONSENT,
+      body: `<div class="column main">${list([1, 2, 3, 4], "Organic")}</div>`,
+      ads: () => [{ adUnitId: 12, banner: { width: 728, height: 90 }, brandName: "Brand", targetingTypes: ["PAGE_TYPE"] }],
+    });
+    await settle(150);
+
+    expect(store.auctions[0].adUnits.map((u) => u.id)).toEqual([12]);
+    const cells = [...document.querySelector(".products-grid > ul").children];
+    expect(cells.map((c) => (c.classList.contains("irios-banner-grid-item") ? "banner" : c.querySelector("[data-product-id]").getAttribute("data-product-id")))).toEqual([
+      "1",
+      "2",
+      "banner",
+      "3",
+      "4",
+    ]);
+    expect(cells[2].tagName).toBe("LI");
+  });
+
   it("a theme that names its listing differently is adapted from its own di.xml", async () => {
     // What the Selectors argument of a Hyvä theme would have changed
     const body = `<div class="search results"><div class="my-product-grid">
-      ${[1, 2].map((id) => item(id, "Organic " + id).replace(/class="item product product-item"/, 'class="my-product-card"')).join("")}
+      ${[1, 2].map((id) => item(id, "Organic " + id).replace(/class="item product product-item /, 'class="my-product-card ')).join("")}
     </div></div>`;
     const store = storefront({
       config: { page: SEARCH, sponsored: UNITS, adInfo: AD_INFO, selectors: { item: ".my-product-card" } },
@@ -183,7 +224,7 @@ describe("Hyvä: a storefront with no jQuery and no RequireJS", () => {
       ads: () => [productAd(7, 47, 0)],
       cards: (url) => ({
         cards: url.searchParams.get("ids").split(",").map((id) => ({ id, productId: Number(id) })),
-        html: `<div class="my-product-grid">${item(47, "Ad 47").replace(/class="item product product-item"/, 'class="my-product-card"')}</div>`,
+        html: `<div class="my-product-grid">${item(47, "Ad 47").replace(/class="item product product-item /, 'class="my-product-card ')}</div>`,
       }),
     });
     await settle(150);

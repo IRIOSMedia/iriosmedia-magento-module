@@ -14,6 +14,7 @@ import { adUser } from './session.mjs';
 // ads are contextual.
 
 export var ITEM_SELECTOR = selector( 'item', '.product-item, .item.product' );
+export var GRID_SELECTOR = selector( 'grid', '.products.wrapper, .products-grid, .product-items' );
 export var TITLE_SELECTOR = '.product-item-name, .product-item-link, .product-name, h2, h3';
 export var NOT_RESULTS_SELECTOR = 'header, footer, nav, .block.related, .block.upsell, .block.crosssell, .widget, .irios-sponsored';
 export var REVEAL_CLASS = 'irios-ads-ready';
@@ -42,12 +43,32 @@ export function productIdOf( item ) {
 	return info ? Number( info.id.replace( 'product-item-info_', '' ) ) : 0;
 }
 
-/** Results list of the page: the container of the organic product items (not related products, widgets…). */
+/**
+ * Cell of a listing item: the element the list holds, one per product. In Luma it is the item itself
+ * (li.product-item); Hyvä wraps each product card (form.product-item) in a <li> of its own, and that <li> is the cell.
+ * It goes up through wrappers that hold only the item, and stops at a list (ul, ol), at the listing (the grid
+ * selector) or at the given element.
+ */
+export function cellOf( item, stop ) {
+	var cell = item;
+	while ( cell.parentElement && cell.parentElement !== stop && cell.parentElement.children.length === 1 &&
+		! cell.parentElement.matches( 'ul, ol, ' + GRID_SELECTOR ) ) {
+		cell = cell.parentElement;
+	}
+	return cell;
+}
+
+/** Whether an element of the results list is a product: the item itself or the cell around it. */
+export function holdsItem( el ) {
+	return el.matches( ITEM_SELECTOR ) || !! el.querySelector( ITEM_SELECTOR );
+}
+
+/** Results list of the page: the container of the organic product cells (not related products, widgets…). */
 export function findGrid() {
 	var item = Array.prototype.find.call( document.querySelectorAll( ITEM_SELECTOR ), function ( el ) {
 		return ! el.closest( NOT_RESULTS_SELECTOR ) && el.parentElement;
 	} );
-	return item ? item.parentElement : null;
+	return item ? cellOf( item ).parentElement : null;
 }
 
 /** Search with no results: an empty list before the "no results" notice, removed if no ads arrive. */
@@ -172,7 +193,7 @@ export function insertCards( grid, result ) {
 	} );
 	var byProduct = {};
 	items.forEach( function ( el ) {
-		byProduct[ productIdOf( el ) ] = el;
+		byProduct[ productIdOf( el ) ] = cellOf( el, holder ); // in Hyvä, the card with its <li>
 	} );
 	var cardOf = {};
 	result.cards.forEach( function ( c ) {
@@ -186,7 +207,7 @@ export function insertCards( grid, result ) {
 			return; // not visible in the store: neither shown nor tracked
 		}
 		Array.prototype.forEach.call( grid.children, function ( el ) {
-			if ( ! el.classList.contains( 'irios-sponsored' ) && el.matches( ITEM_SELECTOR ) && productIdOf( el ) === Number( card.productId ) ) {
+			if ( ! el.classList.contains( 'irios-sponsored' ) && holdsItem( el ) && productIdOf( el ) === Number( card.productId ) ) {
 				el.style.display = 'none';
 			}
 		} );

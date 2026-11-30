@@ -449,6 +449,7 @@
 
   // src/view/frontend/web/js/src/search-ads.mjs
   var ITEM_SELECTOR = selector("item", ".product-item, .item.product");
+  var GRID_SELECTOR = selector("grid", ".products.wrapper, .products-grid, .product-items");
   var TITLE_SELECTOR = ".product-item-name, .product-item-link, .product-name, h2, h3";
   var NOT_RESULTS_SELECTOR = "header, footer, nav, .block.related, .block.upsell, .block.crosssell, .widget, .irios-sponsored";
   var REVEAL_CLASS = "irios-ads-ready";
@@ -470,11 +471,21 @@
     var info = item.querySelector('[id^="product-item-info_"]');
     return info ? Number(info.id.replace("product-item-info_", "")) : 0;
   }
+  function cellOf(item, stop2) {
+    var cell = item;
+    while (cell.parentElement && cell.parentElement !== stop2 && cell.parentElement.children.length === 1 && !cell.parentElement.matches("ul, ol, " + GRID_SELECTOR)) {
+      cell = cell.parentElement;
+    }
+    return cell;
+  }
+  function holdsItem(el) {
+    return el.matches(ITEM_SELECTOR) || !!el.querySelector(ITEM_SELECTOR);
+  }
   function findGrid() {
     var item = Array.prototype.find.call(document.querySelectorAll(ITEM_SELECTOR), function(el) {
       return !el.closest(NOT_RESULTS_SELECTOR) && el.parentElement;
     });
-    return item ? item.parentElement : null;
+    return item ? cellOf(item).parentElement : null;
   }
   function emptyResultsGrid() {
     var notice = document.querySelector(".search.results .message.notice, .column.main .message.notice");
@@ -580,7 +591,7 @@
     });
     var byProduct = {};
     items.forEach(function(el) {
-      byProduct[productIdOf(el)] = el;
+      byProduct[productIdOf(el)] = cellOf(el, holder);
     });
     var cardOf = {};
     result.cards.forEach(function(c) {
@@ -594,7 +605,7 @@
         return;
       }
       Array.prototype.forEach.call(grid.children, function(el) {
-        if (!el.classList.contains("irios-sponsored") && el.matches(ITEM_SELECTOR) && productIdOf(el) === Number(card.productId)) {
+        if (!el.classList.contains("irios-sponsored") && holdsItem(el) && productIdOf(el) === Number(card.productId)) {
           el.style.display = "none";
         }
       });
@@ -815,9 +826,7 @@
     if (!grid) {
       return null;
     }
-    var products = Array.prototype.filter.call(grid.children, function(el) {
-      return el.matches(ITEM_SELECTOR);
-    });
+    var products = Array.prototype.filter.call(grid.children, holdsItem);
     var after = products[Math.min(Number(cfg.displayInGridAfter) || 6, products.length) - 1];
     if (!after || after === products[products.length - 1]) {
       return null;

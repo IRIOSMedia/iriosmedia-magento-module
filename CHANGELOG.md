@@ -81,7 +81,9 @@ First release.
   or after a number of pages, only with consent and not on sensitive pages, and not again for a number of days; the
   subscription is cancelled when consent is withdrawn.
 - Themes other than Luma: where the ads go can be changed from the theme's own `di.xml` (`Model\Selectors`), and so
-  can what the anti-flicker hides. Tested with a storefront with no jQuery and no RequireJS, as Hyvä is.
+  can what the anti-flicker hides. Tested with a storefront with no jQuery and no RequireJS, as Hyvä is, and with the
+  listing of Hyvä's default theme, where each product card has a `<li>` of its own: the sponsored products and the
+  in-grid banner go into the grid as cells of their own.
 - Version: the installed version on the General page, and a notice in the admin notifications when a newer release
   is published, checked by Magento's cron twice a day (`irios_media_check_for_updates`).
 - Spanish (es_ES) translation of the storefront texts.

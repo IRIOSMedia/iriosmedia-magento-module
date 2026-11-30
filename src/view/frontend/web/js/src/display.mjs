@@ -1,7 +1,7 @@
 import { adInfoButton } from './ad-info.mjs';
 import { auctionLanguage, cfg, selector, state } from './config.mjs';
 import { loadLoader } from './scripts.mjs';
-import { ITEM_SELECTOR, findGrid } from './search-ads.mjs';
+import { findGrid, holdsItem } from './search-ads.mjs';
 import { adUser } from './session.mjs';
 
 // ---- Display (image and video) ----------------------------------------------------------------------------------
@@ -44,7 +44,7 @@ export function inGridTarget() {
 	if ( ! grid ) {
 		return null;
 	}
-	var products = Array.prototype.filter.call( grid.children, function ( el ) { return el.matches( ITEM_SELECTOR ); } );
+	var products = Array.prototype.filter.call( grid.children, holdsItem );
 	var after = products[ Math.min( Number( cfg.displayInGridAfter ) || 6, products.length ) - 1 ];
 	if ( ! after || after === products[ products.length - 1 ] ) {
 		return null; // fewer products than N: there is no "inside" the grid
