@@ -53,7 +53,24 @@ export function inGridTarget() {
 	item.className = 'irios-banner-grid-item';
 	item.style.cssText = 'grid-column:1/-1;width:100%;flex:0 0 100%;max-width:100%;float:none;clear:both;list-style:none;';
 	grid.insertBefore( item, after.nextSibling );
+	if ( actionsOpenBelow( after ) ) {
+		item.style.paddingTop = HOVER_ROOM + 'px';
+	}
 	return { parent: item, before: null };
+}
+
+/**
+ * Room left above an in-grid banner for the box that Luma (and themes based on it) opens below a product on hover,
+ * with Add to Cart, wish list and compare. Between two rows of products that box covers the next row a little, by
+ * design; over a banner it would hide the top of the ad and its "Sponsored" label. In Luma it reaches about 35px into
+ * the in-grid banner; the rest keeps its shadow off the label.
+ */
+var HOVER_ROOM = 56;
+
+/** The theme shows the product's actions in a box that opens below the product on hover (Luma on desktop). */
+function actionsOpenBelow( product ) {
+	var inner = product.querySelector( '.product-item-inner' );
+	return !! inner && window.getComputedStyle( inner ).position === 'absolute';
 }
 
 /** Where an automatic position goes on this page, or null if the theme has no such spot. */

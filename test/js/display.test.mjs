@@ -86,6 +86,31 @@ describe("Display: automatic positions", () => {
     expect(page.auctions[0].adUnits.map((u) => u.id)).toEqual([10, 11]);
   });
 
+  it("room above the in-grid banner when the actions box opens below a product on hover (Luma)", async () => {
+    width(375); // the in-grid row of ROWS is for mobile; the box's style is what counts here
+    const luma = category(4).replace(/<\/div><\/li>/g, '</div><div class="product-item-inner" style="position:absolute">Add to Cart</div></li>');
+    storefront({
+      config: { page: { pageType: "CATEGORY", category: ["Men"] }, display: ROWS, displayInGridAfter: 2 },
+      body: luma,
+      ads: () => [banner(10), banner(11)],
+    });
+    await settle(150);
+
+    expect(document.querySelector(".irios-banner-grid-item").style.paddingTop).toBe("56px");
+  });
+
+  it("no extra room above the in-grid banner when the theme shows the actions inside the product", async () => {
+    width(375);
+    storefront({
+      config: { page: { pageType: "CATEGORY", category: ["Men"] }, display: ROWS, displayInGridAfter: 2 },
+      body: category(4),
+      ads: () => [banner(10), banner(11)],
+    });
+    await settle(150);
+
+    expect(document.querySelector(".irios-banner-grid-item").style.paddingTop).toBe("");
+  });
+
   it("no in-grid placement when the grid has N products or fewer", async () => {
     width(375);
     storefront({ config: { page: { pageType: "CATEGORY", category: ["Men"] }, display: ROWS, displayInGridAfter: 6 }, body: category(6), ads: () => [banner(10)] });

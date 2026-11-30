@@ -461,7 +461,7 @@ Each placement of "Display (Image and Video)" has:
 | Position | Ad unit in IRIOS Media | Where |
 |---|---|---|
 | Category: top | `plp-top` | Right above the products, after the top toolbar (count and sorting) |
-| Category: in grid | `plp-in-grid` | Inside the product grid, after product N ("Grid: after product", 6 by default), the full width of the grid |
+| Category: in grid | `plp-in-grid` | Inside the product grid, after product N ("Grid: after product", 6 by default), the full width of the grid. In Luma, with some room above it for the Add to Cart box that opens below a product on hover |
 | Category: bottom | `plp-bottom` | After the products, their toolbar and pagination |
 | Category: sidebar | `plp-sidebar` | End of the category sidebar (Luma: below the layered navigation). Desktop only, because on phones the sidebar is far below the products |
 | Product: description | `pdp-main` | Before the product details tabs |

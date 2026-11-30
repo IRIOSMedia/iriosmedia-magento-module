@@ -826,7 +826,15 @@
     item.className = "irios-banner-grid-item";
     item.style.cssText = "grid-column:1/-1;width:100%;flex:0 0 100%;max-width:100%;float:none;clear:both;list-style:none;";
     grid.insertBefore(item, after.nextSibling);
+    if (actionsOpenBelow(after)) {
+      item.style.paddingTop = HOVER_ROOM + "px";
+    }
     return { parent: item, before: null };
+  }
+  var HOVER_ROOM = 56;
+  function actionsOpenBelow(product) {
+    var inner = product.querySelector(".product-item-inner");
+    return !!inner && window.getComputedStyle(inner).position === "absolute";
   }
   function positionTarget(position) {
     if (position === "category_sidebar") {
