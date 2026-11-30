@@ -33,7 +33,8 @@ class Feed implements FeedInterface
         private readonly ResourceConnection $resource,
         private readonly StoreManagerInterface $storeManager,
         private readonly ScopeConfigInterface $scopeConfig,
-        private readonly Sensitivity $sensitivity
+        private readonly Sensitivity $sensitivity,
+        private readonly Settings $settings
     ) {
     }
 
@@ -68,7 +69,7 @@ class Feed implements FeedInterface
         $order = $collection->getFirstItem();
         // An order with a sensitive product does not exist for IRIOS Media: the sync service neither sends it nor retries
         if (!$order instanceof Order || !$order->getEntityId() || $this->sensitiveOrders([$order]) !== []) {
-            throw new NoSuchEntityException(__('Paid order %1 not found in this store view.', $id));
+            throw new NoSuchEntityException(__('Paid order %1 not found in this IRIOS Media store.', $id));
         }
         return [['data' => $this->orderData($order)]];
     }
@@ -195,11 +196,13 @@ class Feed implements FeedInterface
         return [['data' => $data, 'next_cursor' => $nextCursor]];
     }
 
-    /** Paid orders of the current store view, with their IRIOS attribution (irios_media_order). */
+    /**
+     * Paid orders of this IRIOS Media store (storeViews), with their IRIOS attribution (irios_media_order).
+     */
     private function paidOrders(): \Magento\Sales\Model\ResourceModel\Order\Collection
     {
         $collection = $this->orders->create();
-        $collection->addFieldToFilter('main_table.store_id', (int) $this->storeManager->getStore()->getId())
+        $collection->addFieldToFilter('main_table.store_id', ['in' => $this->storeViews()])
             ->addFieldToFilter('main_table.state', ['in' => self::PAID_STATES]);
         $collection->getSelect()->joinLeft(
             ['io' => $this->resource->getTableName(OrderAttribution::TABLE)],
@@ -207,6 +210,34 @@ class Feed implements FeedInterface
             ['irios_media_uid' => 'io.irios_uid', 'irios_media_consent' => 'io.irios_consent']
         );
         return $collection;
+    }
+
+    /**
+     * The store views whose orders belong to the IRIOS Media store of the current one: the current store view and the
+     * others of its website where IRIOS Media is set up with the same Store ID, such as one store view per language.
+     * Their shoppers see the same IRIOS Media store, so their purchases go to it too.
+     *
+     * @return list<int>
+     */
+    private function storeViews(): array
+    {
+        $current = $this->storeManager->getStore();
+        $ids = [(int) $current->getId()];
+        $iriosStore = $this->settings->get((int) $current->getId())['storeId'] ?? null;
+        if ($iriosStore === null) {
+            return $ids;
+        }
+        foreach ($this->storeManager->getStores() as $store) {
+            $id = (int) $store->getId();
+            if ($id === $ids[0] || (int) $store->getWebsiteId() !== (int) $current->getWebsiteId()) {
+                continue;
+            }
+            $settings = $this->settings->get($id);
+            if (($settings['configured'] ?? false) && ($settings['storeId'] ?? null) === $iriosStore) {
+                $ids[] = $id;
+            }
+        }
+        return $ids;
     }
 
     /**

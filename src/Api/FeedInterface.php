@@ -19,7 +19,9 @@ namespace Irios\Media\Api;
 interface FeedInterface
 {
     /**
-     * Paid orders (state processing or complete), changed since updatedSince (ISO 8601) if given.
+     * Paid orders (state processing or complete), changed since updatedSince (ISO 8601) if given. They are the orders of
+     * this store view and of the other store views of its website set up with the same IRIOS Media Store ID (for
+     * example, one store view per language).
      *
      * @param string|null $updatedSince
      * @param string|null $cursor
@@ -29,7 +31,8 @@ interface FeedInterface
     public function orders(?string $updatedSince = null, ?string $cursor = null, int $limit = 100);
 
     /**
-     * One paid order of this store view, by its ID (entity_id); not found if it has a sensitive product.
+     * One paid order of this IRIOS Media store (see orders), by its ID (entity_id); not found if it has a sensitive
+     * product.
      *
      * @param int $id
      * @return mixed

@@ -50,6 +50,9 @@ First release.
   - `GET /V1/irios-media/v1/prices`: the store view's tax settings and the rate of each product tax class, so that
     prices reach IRIOS Media as shoppers see them in the catalog;
   - `GET /V1/irios-media/v1/sync`: where the stock notices go and the secret they are signed with.
+- **Store views in several languages.** The store views of a website set up with the same IRIOS Media Store ID are one
+  IRIOS Media store: the sync API gives the paid orders of all of them, so purchases made in any language reach IRIOS
+  Media.
 - **Stock notices.** When an order is placed, the module tells the sync service which products it took stock from
   (`POST https://<IRIOS Media domain>/v1/webhooks/magento/<Store ID>`), so a product that runs out stops being
   advertised within seconds. Nothing to configure: the notice is signed with a secret the module generates (encrypted

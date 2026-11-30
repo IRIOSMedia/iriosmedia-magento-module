@@ -22,7 +22,8 @@ This is the whole setup, in order. Each step links to the section that explains 
 2. **Install** the module ([Installation](#installation)).
 3. **Fill in the General page** in the admin menu IRIOS Media → General: Enable IRIOS Media, IRIOS Media domain,
    Store ID and Consent ([Configuration reference](#configuration-reference)). If your store views are tied to
-   different IRIOS Media stores, set these values for each store view. If someone other than a full administrator
+   different IRIOS Media stores, set these values for each store view. If you have one store view per language, see
+   [Store views in several languages](#store-views-in-several-languages). If someone other than a full administrator
    does it, first give their admin role the IRIOS Media pages they need
    ([Who can change the settings](#who-can-change-the-settings)).
 4. **Set up consent** ([Consent](#consent)):
@@ -317,6 +318,29 @@ as language and region, for example `es_ES` becomes `es-ES`. If the region is no
 alone (`es`). Banners, videos and Sponsored Products all use the same one. If the store view has no usable locale at
 all, the page shows no ads rather than failing; push notifications do not need it.
 
+### Store views in several languages
+
+**Who needs this.** Stores that sell the same catalog in several languages, with one Magento store view per language
+(for example `es` in Spanish and `en` in English, under the same website).
+
+**How it works.** All those store views are **one IRIOS Media store**: the same products, prices and stock, with the
+texts of each language. IRIOS Media keeps each product once, with its name, description, link and option labels in
+every language of its catalog.
+
+**What to do.** Set the General page (Enable IRIOS Media, IRIOS Media domain and Store ID) at the **website** scope,
+or in Default Config, so every language store view gets the same values. Then:
+
+- the events, ads and stock notices of every language store view go to that IRIOS Media store;
+- the purchases of every store view of the website with the same Store ID reach IRIOS Media
+  ([Purchases and customers](#purchases-and-customers-irios-media-sync-service)), whichever language the shopper
+  bought in;
+- the sync service reads each product's texts from the store view of each language. You only tell IRIOS Media the
+  code of the main store view: it finds the others by their locale (**Stores → Configuration → General → Locale
+  Options**).
+
+A store view set up with a different Store ID is a different IRIOS Media store, and its orders are not mixed with the
+others.
+
 ## Events
 
 Events tell IRIOS Media what shoppers do in the store. The module sends them only with consent:
@@ -554,8 +578,8 @@ until the sync service no longer uses it. New optional fields can be added to `v
 
 | Endpoint (`/rest/<store code>/V1/...`) | Returns |
 |---|---|
-| `GET irios-media/v1/orders?updatedSince=&cursor=&limit=` | Paid orders (`processing`, `complete`) of the store view: number, dates, consent, amounts and lines (the variant of a configurable). Only with consent: the hashed identifiers, the IRIOS browser ID and the billing country, region and postcode. Never an order with a product of a [sensitive category](#sensitive-categories). |
-| `GET irios-media/v1/orders/:id` | One paid order (not found if it has a sensitive product) |
+| `GET irios-media/v1/orders?updatedSince=&cursor=&limit=` | Paid orders (`processing`, `complete`) of the store view and of the other store views of its website set up with the same Store ID ([several languages](#store-views-in-several-languages)): number, dates, consent, amounts and lines (the variant of a configurable). Only with consent: the hashed identifiers, the IRIOS browser ID and the billing country, region and postcode. Never an order with a product of a [sensitive category](#sensitive-categories). |
+| `GET irios-media/v1/orders/:id` | One paid order of those store views (not found if it has a sensitive product) |
 | `GET irios-media/v1/customers?updatedSince=&cursor=&limit=` | Registered customers of the store view's website whose latest answer about consent is yes, with or without orders: customer ID, hashed identifiers and billing country, region and postcode |
 | `GET irios-media/v1/revocations?updatedSince=&cursor=&limit=` | Consent withdrawals in any store view of the website, oldest first: `{"id", "revoked_at", "uids": {"crm", "email_sha256", "phone_sha256", "browser_id"}}`, each uid only when known. The sync service erases those uids in IRIOS Media |
 | `GET irios-media/v1/prices` | The store view's tax settings and the tax rate of each product tax class, so that prices go to IRIOS Media as shoppers see them ([Prices](#prices-with-or-without-tax)) |
@@ -686,7 +710,8 @@ Step by step:
 
 Send these through a secure channel:
 
-- the store's base URL and, for each IRIOS Media store, the Magento store view code it maps to;
+- the store's base URL and, for each IRIOS Media store, the Magento store view code it maps to (with one store view
+  per language, the main one: the others are found by their locale);
 - the integration's Access Token;
 - the service worker path of each store view (`/irios-sw.js`, see [Push notifications](#push-notifications)).
 

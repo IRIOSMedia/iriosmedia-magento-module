@@ -6,6 +6,7 @@ namespace Irios\Media\Test\Unit\Model;
 use Irios\Media\Model\CustomerConsent;
 use Irios\Media\Model\Feed;
 use Irios\Media\Model\Sensitivity;
+use Irios\Media\Model\Settings;
 use Irios\Media\Model\OrderAttribution;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\AddressInterface;
@@ -99,7 +100,8 @@ class FeedBillingTest extends TestCase
             $resource,
             $storeManager,
             $this->createMock(ScopeConfigInterface::class),
-            $this->createMock(Sensitivity::class)
+            $this->createMock(Sensitivity::class),
+            $this->createMock(Settings::class)
         ))->customers($updatedSince, $cursor);
 
         return $conditions;
@@ -137,7 +139,8 @@ class FeedBillingTest extends TestCase
             $resource,
             $storeManager,
             $this->createMock(ScopeConfigInterface::class),
-            $this->createMock(Sensitivity::class)
+            $this->createMock(Sensitivity::class),
+            $this->createMock(Settings::class)
         ))->customers(null, null, $limit)[0];
     }
 

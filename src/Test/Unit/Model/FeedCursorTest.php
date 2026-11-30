@@ -5,6 +5,7 @@ namespace Irios\Media\Test\Unit\Model;
 
 use Irios\Media\Model\Feed;
 use Irios\Media\Model\Sensitivity;
+use Irios\Media\Model\Settings;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ResourceConnection;
@@ -84,7 +85,8 @@ class FeedCursorTest extends TestCase
             $resource,
             $storeManager,
             $this->createMock(ScopeConfigInterface::class),
-            $this->createMock(Sensitivity::class)
+            $this->createMock(Sensitivity::class),
+            $this->createMock(Settings::class)
         );
     }
 

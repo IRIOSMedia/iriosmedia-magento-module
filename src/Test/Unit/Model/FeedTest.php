@@ -5,6 +5,7 @@ namespace Irios\Media\Test\Unit\Model;
 
 use Irios\Media\Model\Feed;
 use Irios\Media\Model\Sensitivity;
+use Irios\Media\Model\Settings;
 use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ResourceConnection;
@@ -100,7 +101,8 @@ class FeedTest extends TestCase
             $this->createMock(ResourceConnection::class),
             $storeManager,
             $scopeConfig,
-            $sensitivity ?? $this->createMock(Sensitivity::class)
+            $sensitivity ?? $this->createMock(Sensitivity::class),
+            $this->createMock(Settings::class)
         );
     }
 
@@ -112,6 +114,59 @@ class FeedTest extends TestCase
         }
         $item->method('getChildrenItems')->willReturn($child ? [$child] : []);
         return $item;
+    }
+
+    public function testOrdersComeFromEveryStoreViewOfTheWebsiteWithTheSameIriosStore(): void
+    {
+        // One store view per language under the same IRIOS Media store: 1 (current) and 2. Store view 3 is another
+        // IRIOS store, 4 another website and 5 has IRIOS Media turned off
+        $views = [];
+        foreach ([1 => 1, 2 => 1, 3 => 1, 4 => 2, 5 => 1] as $id => $website) {
+            $view = $this->createMock(Store::class);
+            $view->method('getId')->willReturn($id);
+            $view->method('getWebsiteId')->willReturn($website);
+            $views[$id] = $view;
+        }
+        $settings = $this->createMock(Settings::class);
+        $settings->method('get')->willReturnCallback(static fn (?int $id) => [
+            1 => ['configured' => true, 'storeId' => 36],
+            2 => ['configured' => true, 'storeId' => 36],
+            3 => ['configured' => true, 'storeId' => 99],
+            4 => ['configured' => true, 'storeId' => 36],
+            5 => ['configured' => false, 'storeId' => 36],
+        ][$id]);
+        $storeManager = $this->createMock(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturn($views[1]);
+        $storeManager->method('getStores')->willReturn($views);
+
+        $filters = [];
+        $select = $this->createMock(Select::class);
+        $select->method('joinLeft')->willReturnSelf();
+        $collection = $this->createMock(Collection::class);
+        $collection->method('addFieldToFilter')->willReturnCallback(
+            function (string $field, $condition) use (&$filters, $collection) {
+                $filters[$field] = $condition;
+                return $collection;
+            }
+        );
+        $collection->method('getSelect')->willReturn($select);
+        $collection->method('getFirstItem')->willReturn($this->order(false));
+        $orders = $this->createMock(OrderCollectionFactory::class);
+        $orders->method('create')->willReturn($collection);
+        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
+        $scopeConfig->method('getValue')->willReturn('ES');
+
+        (new Feed(
+            $orders,
+            $this->createMock(CustomerRepositoryInterface::class),
+            $this->createMock(ResourceConnection::class),
+            $storeManager,
+            $scopeConfig,
+            $this->createMock(Sensitivity::class),
+            $settings
+        ))->order(7752);
+
+        $this->assertSame(['in' => [1, 2]], $filters['main_table.store_id']);
     }
 
     public function testAnOrderWithConsentCarriesItsIdentifiersHashedAndNoPersonalDataInTheClear(): void
