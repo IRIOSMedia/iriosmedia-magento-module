@@ -11,9 +11,11 @@ use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Select;
 use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Payment\Model\MethodInterface;
 use Magento\Sales\Api\Data\OrderAddressInterface;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Item;
+use Magento\Sales\Model\Order\Payment;
 use Magento\Sales\Model\ResourceModel\Order\Collection;
 use Magento\Sales\Model\ResourceModel\Order\CollectionFactory as OrderCollectionFactory;
 use Magento\Store\Model\Store;
@@ -37,7 +39,7 @@ class FeedTest extends TestCase
     }
 
     /** @param array<string, mixed> $data overrides of the order's own fields */
-    private function order(bool $consent, array $data = [], array $items = []): Order
+    private function order(bool $consent, array $data = [], array $items = [], ?Payment $payment = null): Order
     {
         $billing = $this->createMock(OrderAddressInterface::class);
         $billing->method('getTelephone')->willReturn(self::PHONE);
@@ -46,8 +48,9 @@ class FeedTest extends TestCase
         $billing->method('getPostcode')->willReturn('11001');
 
         $order = $this->getMockBuilder(Order::class)->disableOriginalConstructor()
-            ->onlyMethods(['getBillingAddress', 'getAllVisibleItems'])->getMock();
+            ->onlyMethods(['getBillingAddress', 'getAllVisibleItems', 'getPayment'])->getMock();
         $order->method('getBillingAddress')->willReturn($billing);
+        $order->method('getPayment')->willReturn($payment);
         $order->method('getAllVisibleItems')->willReturn($items);
         $order->setData($data + [
             'entity_id' => 7752,
@@ -363,6 +366,55 @@ class FeedTest extends TestCase
         $this->assertSame('4.13', $data['shipping']);
         $this->assertSame('8.66', $data['tax']);
         $this->assertSame('49.90', $data['total']);
+    }
+
+    private function payment(?string $keptTitle, ?string $currentTitle, string $code = 'checkmo'): Payment
+    {
+        $payment = $this->getMockBuilder(Payment::class)->disableOriginalConstructor()
+            ->onlyMethods(['getAdditionalInformation', 'getMethodInstance', 'getMethod'])->getMock();
+        $payment->method('getAdditionalInformation')->willReturnCallback(
+            fn($key = null) => $key === 'method_title' ? $keptTitle : []
+        );
+        if ($currentTitle === null) {
+            $payment->method('getMethodInstance')->willThrowException(new \RuntimeException('not installed'));
+        } else {
+            $method = $this->createMock(MethodInterface::class);
+            $method->method('getTitle')->willReturn($currentTitle);
+            $payment->method('getMethodInstance')->willReturn($method);
+        }
+        $payment->method('getMethod')->willReturn($code);
+        return $payment;
+    }
+
+    private function orderWith(?Payment $payment, array $data = []): array
+    {
+        return $this->feed($this->order(false, $data, [], $payment))->order(7752)[0]['data'];
+    }
+
+    /** The payment and shipping methods go by the names the shopper saw at the checkout. */
+    public function testAnOrderCarriesItsPaymentAndShippingMethods(): void
+    {
+        $data = $this->orderWith(
+            $this->payment('Check / Money order', 'Pay by check'),
+            ['shipping_description' => 'Flat Rate - Fixed']
+        );
+
+        $this->assertSame('Check / Money order', $data['payment_method']);
+        $this->assertSame('Flat Rate - Fixed', $data['shipping_method']);
+    }
+
+    public function testWithoutAKeptTitleThePaymentMethodGoesByItsCurrentTitleOrItsCode(): void
+    {
+        $this->assertSame('Pay by check', $this->orderWith($this->payment(null, 'Pay by check'))['payment_method']);
+        $this->assertSame('checkmo', $this->orderWith($this->payment('', null))['payment_method']);
+    }
+
+    public function testAnOrderWithoutPaymentOrShippingSendsThemAsNull(): void
+    {
+        $data = $this->orderWith(null, ['shipping_description' => ' ']);
+
+        $this->assertNull($data['payment_method']);
+        $this->assertNull($data['shipping_method']);
     }
 
     /** IRIOS Media counts the variant that was bought, not the configurable that was clicked. */

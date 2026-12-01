@@ -618,6 +618,11 @@ So `subtotal_excl_tax - discount_excl_tax + shipping_excl_tax + tax = total`, wh
 store applies discounts on prices including tax (Stores → Configuration → Sales → Tax → Calculation Settings),
 Magento keeps the discount with its tax and that tax apart; the module takes that tax out for `discount_excl_tax`.
 
+**Payment and shipping methods of an order.** `payment_method` is the payment method's title as the shopper saw it
+at the checkout (Magento keeps it with the order; if it is missing, the method's current title, or its code when the
+method is no longer installed). `shipping_method` is the shipping description of the order, for example
+`Flat Rate - Fixed`. Each is `null` when the order has none: a virtual order has no shipping.
+
 Each line has `price` (unit price with tax, before discounts) and `price_after_discounts`, and also:
 `price_excl_tax` and `price_incl_tax` (unit price before discounts), `row_total_excl_tax` and `row_total_incl_tax`
 (the line before discounts), `row_discount_excl_tax` (the line's discount without tax) and `row_tax` (the line's tax).

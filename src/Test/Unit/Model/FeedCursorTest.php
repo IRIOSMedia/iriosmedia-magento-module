@@ -52,7 +52,7 @@ class FeedCursorTest extends TestCase
         $rows = [];
         foreach ($orders as [$updatedAt, $id]) {
             $order = $this->getMockBuilder(Order::class)->disableOriginalConstructor()
-                ->onlyMethods(['getBillingAddress', 'getAllVisibleItems'])->getMock();
+                ->onlyMethods(['getBillingAddress', 'getAllVisibleItems', 'getPayment'])->getMock();
             $order->method('getAllVisibleItems')->willReturn([]);
             $order->setData(['entity_id' => $id, 'updated_at' => $updatedAt, 'created_at' => $updatedAt]);
             $rows[] = $order;

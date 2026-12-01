@@ -323,8 +323,39 @@ class Feed implements FeedInterface
                 (float) $o->getDiscountAmount(),
                 (float) $o->getDiscountTaxCompensationAmount() + (float) $o->getShippingDiscountTaxCompensationAmount()
             )),
+            // Names as the shopper saw them at the checkout; null when the order has none (a virtual order has no
+            // shipping)
+            'payment_method' => $this->paymentMethod($o),
+            'shipping_method' => $this->text($o->getShippingDescription()),
             'items' => $items,
         ];
+    }
+
+    /**
+     * The payment method's title kept with the order when it was placed, or the method's current title, or its code
+     * when the method is no longer installed.
+     */
+    private function paymentMethod(Order $o): ?string
+    {
+        $payment = $o->getPayment();
+        if (!$payment) {
+            return null;
+        }
+        $title = $this->text($payment->getAdditionalInformation('method_title'));
+        if ($title !== null) {
+            return $title;
+        }
+        try {
+            $title = $this->text($payment->getMethodInstance()->getTitle());
+        } catch (\Throwable $e) {
+            $title = null;
+        }
+        return $title ?? $this->text($payment->getMethod());
+    }
+
+    private function text(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
     }
 
     /**

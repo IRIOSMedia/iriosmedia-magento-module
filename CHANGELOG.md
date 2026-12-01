@@ -43,7 +43,7 @@ First release.
   needed), with the identifiers already hashed in the store. The API is versioned (`irios-media/v1`), so that a
   breaking change comes as a new version and does not break stores already connected:
   - `GET /V1/irios-media/v1/orders` and `/V1/irios-media/v1/orders/:id`: paid orders, with their amounts with and without
-    tax and their lines;
+    tax, their payment and shipping methods (by the names the shopper saw at the checkout) and their lines;
   - `GET /V1/irios-media/v1/customers`: registered customers whose latest answer about consent is yes, with or without
     orders;
   - `GET /V1/irios-media/v1/revocations`: consent withdrawals, for the sync service to erase the shopper in IRIOS Media;
