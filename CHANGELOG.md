@@ -64,7 +64,8 @@ First release.
   a visit (when the cards may be rendered before the theme stores that cookie).
 - **Display (image and video)**: placements at the automatic positions of the category pages (sidebar, desktop only;
   top; in grid; bottom) and product pages (before the description; before the related products), per device, and the
-  "IRIOS Media Display" widget for the home page, CMS pages and blocks, with its page type.
+  "IRIOS Media Display" widget for the home page, CMS pages and blocks, with its page type. A creative wider than the
+  room the theme leaves (a 728×90 banner in Hyvä's padded product card) is scaled down to fit, never up.
 - The Display positions follow the common catalog of every IRIOS Media integration, and the admin shows the name of
   each one, which is also the name of its ad unit in IRIOS Media (`plp-top`, `pdp-main`…; `-mobile` for the mobile
   one). Choosing a position fills in an empty Tag with that name; a typed Tag is never changed. The home page has no

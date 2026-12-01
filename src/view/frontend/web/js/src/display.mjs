@@ -260,19 +260,36 @@ export function labelDisplay( slot ) {
 	}, function () {} );
 }
 
-/** The label takes the creative's actual width (rendered later, maybe scaled), so it sits at its top-right corner. */
+/**
+ * The loader renders the creative at its own size (728×90 is 728 px wide) and does not shrink it. Where the theme
+ * leaves less room than that (Hyvä puts the product description in a padded card), the creative is scaled down to the
+ * room there is, never up, and the height it no longer takes is given back below it. The label takes the width the
+ * creative is shown at, so it sits at its top-right corner. Both follow the room when the window is resized.
+ */
 export function fitLabelToCreative( slot, label ) {
+	var box = null;
 	var fit = function () {
-		var creative = Array.prototype.find.call( slot.querySelectorAll( 'iframe, img, video, a, ins, div' ), function ( el ) {
-			return ! label.contains( el ) && ! el.contains( label ) && el.getBoundingClientRect().width > 0;
+		box = box || Array.prototype.find.call( slot.children, function ( el ) {
+			return el !== label && el.tagName !== 'SCRIPT' && el.offsetWidth > 0;
 		} );
-		if ( ! creative ) {
+		if ( ! box ) {
 			return false;
 		}
-		label.style.width = Math.round( creative.getBoundingClientRect().width ) + 'px';
-		if ( window.ResizeObserver && ! label.__iriosResize ) {
-			label.__iriosResize = new window.ResizeObserver( fit );
-			label.__iriosResize.observe( creative );
+		// Layout sizes: a transform does not change them. scrollWidth if the theme caps the box and the ad overflows it
+		var natural = Math.max( box.offsetWidth, box.scrollWidth );
+		var room = slot.clientWidth;
+		var scale = room > 0 && natural > room ? room / natural : 1;
+		// Scaled from its left edge, from the slot's left edge: it then fills the slot exactly, whether the slot centres
+		// it (automatic positions) or not
+		box.style.alignSelf = scale < 1 ? 'flex-start' : '';
+		box.style.transformOrigin = scale < 1 ? 'top left' : '';
+		box.style.transform = scale < 1 ? 'scale(' + scale + ')' : '';
+		box.style.marginBottom = scale < 1 ? -Math.round( box.offsetHeight * ( 1 - scale ) ) + 'px' : '';
+		label.style.width = Math.round( natural * scale ) + 'px';
+		if ( window.ResizeObserver && ! slot.__iriosResize ) {
+			slot.__iriosResize = new window.ResizeObserver( fit );
+			slot.__iriosResize.observe( slot );
+			slot.__iriosResize.observe( box );
 		}
 		return true;
 	};
