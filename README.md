@@ -513,9 +513,10 @@ moment set in "When to ask for permission":
 - **after a purchase**, on the order success page (the default); or
 - **after a number of pages** of the visit.
 
-The shopper is asked at most once per visit. If they do not answer, they are not asked again until "Ask again after
-(days)" has passed (0 means on every visit). If the browser blocks notifications, nothing is asked. If the shopper
-withdraws consent, the subscription is cancelled.
+The shopper is asked at most once per visit. If they say no ("NO" in the invitation, or the browser's prompt closed
+without allowing), they are not asked again until "Ask again after (days)" has passed (0 means on every visit). If they
+leave without answering, for example by going to another page, they are asked again on their next visit. If the
+browser blocks notifications, nothing is asked. If the shopper withdraws consent, the subscription is cancelled.
 
 The permission is never asked on a page of a [sensitive category](#sensitive-categories). It waits for the next page.
 
@@ -555,8 +556,8 @@ page's URL, so it breaks on every page that is not at the root.
 
 In the browser, DevTools → Application → Service Workers shows it registered after the prompt.
 
-**Testing tip.** The prompt is shown at most once per visit and, if not answered, not again for "Ask again after
-(days)". To see it again, use one of these options:
+**Testing tip.** The prompt is shown at most once per visit and, if the shopper said no, not again for "Ask again
+after (days)". To see it again, use one of these options:
 
 - **Option 1:** reset the site's notification permission and delete the keys `irios_push_asked` (localStorage),
   `irios_push_visit` and `irios_push_pages` (sessionStorage).

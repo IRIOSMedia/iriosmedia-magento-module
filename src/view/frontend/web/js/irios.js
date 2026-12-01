@@ -280,6 +280,32 @@
   function pushSupported() {
     return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   }
+  function rememberAnswer() {
+    var answered = function() {
+      store("localStorage", PUSH_ASKED_KEY, String(Date.now()));
+    };
+    var request = window.Notification.requestPermission;
+    if (typeof request === "function" && !request.__iriosAnswer) {
+      var asking = function() {
+        answered();
+        return request.apply(window.Notification, arguments);
+      };
+      asking.__iriosAnswer = true;
+      try {
+        window.Notification.requestPermission = asking;
+      } catch (e) {
+      }
+    }
+    if (!document.__iriosPushNo) {
+      document.__iriosPushNo = true;
+      document.addEventListener("click", function(event) {
+        var target = event.target;
+        if (target && target.closest && target.closest(".push-notification-popup__button_no")) {
+          answered();
+        }
+      }, true);
+    }
+  }
   function pushOnPage() {
     var push = cfg.push;
     if (!push || !state.consent || !pushSupported()) {
@@ -302,9 +328,7 @@
       return;
     }
     store("sessionStorage", PUSH_VISIT_KEY, "1");
-    if (window.Notification.permission === "default") {
-      store("localStorage", PUSH_ASKED_KEY, String(Date.now()));
-    }
+    rememberAnswer();
     navigator.serviceWorker.register(push.serviceWorker, { scope: push.scope }).then(function() {
       return loadLoader();
     }).then(function() {

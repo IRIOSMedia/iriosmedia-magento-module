@@ -37,6 +37,32 @@ describe("Push notifications", () => {
     expect(pushAuctions(page)).toHaveLength(1);
     expect(pushAuctions(page)[0]).toMatchObject({ adUnits: [{ id: 11, auth: "z", type: "push" }], consent: { gdpr: true } });
     expect(page.auctions.rendered).toEqual([11]);
+    expect(window.localStorage.getItem("irios_push_asked")).toBeNull(); // invited, not answered yet
+  });
+
+  it("remembers only an answer («NO» in the invitation, or the browser's prompt), not an invitation left unanswered", async () => {
+    window.Notification = { permission: "default", requestPermission: () => Promise.resolve("default") };
+    storefront({ config: { page: { pageType: "CONFIRMATION" }, push: PUSH }, context: WITH_CONSENT });
+    await settle(80);
+    expect(browser.registered).toHaveLength(1);
+    expect(window.localStorage.getItem("irios_push_asked")).toBeNull();
+
+    // Left without answering: invited again on the next visit
+    window.sessionStorage.clear();
+    storefront({ config: { page: { pageType: "CONFIRMATION" }, push: PUSH }, context: WITH_CONSENT });
+    await settle(80);
+    expect(browser.registered).toHaveLength(2);
+
+    // The IRIOS loader opens the browser's prompt (after «YES»)
+    await window.Notification.requestPermission();
+    expect(Number(window.localStorage.getItem("irios_push_asked"))).toBeGreaterThan(0);
+
+    // «NO» in the IRIOS invitation
+    window.localStorage.clear();
+    const popup = document.createElement("div");
+    popup.innerHTML = '<div class="push-notification-popup__button push-notification-popup__button_no">NO</div>';
+    document.body.appendChild(popup);
+    popup.firstChild.click();
     expect(Number(window.localStorage.getItem("irios_push_asked"))).toBeGreaterThan(0);
   });
 
@@ -75,7 +101,7 @@ describe("Push notifications", () => {
     expect(browser.registered).toHaveLength(1); // already asked in this visit
   });
 
-  it("not again for repeatDays if the shopper did not answer; never when the browser blocks it", async () => {
+  it("not again for repeatDays if the shopper said no; never when the browser blocks it", async () => {
     window.localStorage.setItem("irios_push_asked", String(Date.now() - 2 * 24 * 3600 * 1000));
     storefront({ config: { page: { pageType: "CONFIRMATION" }, push: PUSH }, context: WITH_CONSENT });
     await settle(80);

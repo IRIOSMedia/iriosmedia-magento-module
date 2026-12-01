@@ -79,8 +79,9 @@ First release.
   requires: its locale as language and region (`es-ES`), the language alone (`es`) if the region is not usable, and
   no ads (instead of an error) if there is no usable locale at all.
 - **Push notifications**: the service worker at `/irios-sw.js`, and the permission asked after a purchase (default)
-  or after a number of pages, only with consent and not on sensitive pages, and not again for a number of days; the
-  subscription is cancelled when consent is withdrawn.
+  or after a number of pages, only with consent and not on sensitive pages, and not again for a number of days if the
+  shopper said no ("NO" in the invitation, or the browser's prompt closed without allowing); a shopper who leaves
+  without answering is asked again on the next visit. The subscription is cancelled when consent is withdrawn.
 - Themes other than Luma: where the ads go can be changed from the theme's own `di.xml` (`Model\Selectors`), and so
   can what the anti-flicker hides. Tested with a storefront with no jQuery and no RequireJS, as Hyvä is, and with the
   listing of Hyvä's default theme, where each product card has a `<li>` of its own: the sponsored products and the

@@ -7,7 +7,7 @@ import { adUser } from './session.mjs';
 
 export var PUSH_PAGES_KEY = 'irios_push_pages'; // pages seen in this visit (sessionStorage)
 export var PUSH_VISIT_KEY = 'irios_push_visit'; // already tried in this visit (sessionStorage)
-export var PUSH_ASKED_KEY = 'irios_push_asked'; // when the browser prompt was last shown (localStorage)
+export var PUSH_ASKED_KEY = 'irios_push_asked'; // when the shopper last said no (localStorage)
 export var DAY_MS = 24 * 3600 * 1000;
 
 export function stored( storage, key ) {
@@ -29,9 +29,44 @@ export function pushSupported() {
 }
 
 /**
+ * Remembers that the shopper said no, so that they are not invited again until repeatDays have passed: "NO" in the
+ * IRIOS invitation, or the browser's own prompt, which the IRIOS loader opens with Notification.requestPermission()
+ * (after "YES", or straight away in Chrome when the ad unit asks for the native prompt only). A shopper who leaves
+ * without answering is invited again on the next visit. Once the permission is granted or blocked, the date no
+ * longer matters.
+ */
+export function rememberAnswer() {
+	var answered = function () {
+		store( 'localStorage', PUSH_ASKED_KEY, String( Date.now() ) );
+	};
+	var request = window.Notification.requestPermission;
+	if ( typeof request === 'function' && ! request.__iriosAnswer ) {
+		var asking = function () {
+			answered();
+			return request.apply( window.Notification, arguments );
+		};
+		asking.__iriosAnswer = true;
+		try {
+			window.Notification.requestPermission = asking;
+		} catch ( e ) {
+			// read-only: the "NO" of the invitation is still remembered
+		}
+	}
+	if ( ! document.__iriosPushNo ) {
+		document.__iriosPushNo = true;
+		document.addEventListener( 'click', function ( event ) {
+			var target = event.target;
+			if ( target && target.closest && target.closest( '.push-notification-popup__button_no' ) ) {
+				answered();
+			}
+		}, true );
+	}
+}
+
+/**
  * With consent, once per page: counts the page and asks the shopper to subscribe to push notifications at the
  * moment set in the configuration: after a purchase (order success page) or after a number of pages of the visit.
- * At most once per visit and, if the shopper did not answer, not again until repeatDays have passed (0: on every
+ * At most once per visit and, if the shopper said no, not again until repeatDays have passed (0: on every
  * visit). Blocked in the browser: nothing. The IRIOS loader makes the subscription (render() of the push ad unit)
  * once the service worker at the store root is registered.
  */
@@ -60,9 +95,7 @@ export function pushOnPage() {
 		return;
 	}
 	store( 'sessionStorage', PUSH_VISIT_KEY, '1' );
-	if ( window.Notification.permission === 'default' ) {
-		store( 'localStorage', PUSH_ASKED_KEY, String( Date.now() ) );
-	}
+	rememberAnswer();
 	navigator.serviceWorker.register( push.serviceWorker, { scope: push.scope } )
 		.then( function () { return loadLoader(); } )
 		.then( function () {

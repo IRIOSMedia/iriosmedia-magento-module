@@ -173,7 +173,7 @@
                 </field>
                 <field id="repeat_days" translate="label comment" type="text" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Ask again after (days)</label>
-                    <comment>If the shopper did not answer the browser prompt, it is not shown again until these days have passed (0: on every visit).</comment>
+                    <comment>If the shopper says no (NO in the invitation, or the browser prompt closed without allowing), they are not invited again until these days have passed (0: on every visit). A shopper who leaves without answering is invited again on the next visit.</comment>
                     <validate>validate-digits</validate>
                     <depends><field id="enabled">1</field></depends>
                     <config_path>irios_media/push/repeat_days</config_path>
