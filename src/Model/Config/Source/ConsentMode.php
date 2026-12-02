@@ -16,7 +16,7 @@ class ConsentMode implements OptionSourceInterface
     {
         return [
             ['value' => self::COOKIE_RESTRICTION, 'label' => __('Magento cookie restriction notice')],
-            ['value' => self::EXTERNAL, 'label' => __('External consent platform (window.IriosMagento.setConsent)')],
+            ['value' => self::EXTERNAL, 'label' => __('External consent platform (it calls window.IriosMagento.setConsent(true | false))')],
             ['value' => self::ALWAYS, 'label' => __('Always (consent handled elsewhere)')],
         ];
     }
