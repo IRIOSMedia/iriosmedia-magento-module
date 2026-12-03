@@ -53,6 +53,15 @@ class ConsentTest extends TestCase
         $this->assertFalse($this->granted(ConsentMode::EXTERNAL, ['cookie' => 'yes']));
     }
 
+    /** Google Consent Mode: the storefront JS keeps the banner's answer in the same cookie. */
+    public function testGoogleConsentModeFollowsTheAnswerTheBrowserStored(): void
+    {
+        $this->assertTrue($this->granted(ConsentMode::GOOGLE, ['cookie' => '1']));
+        $this->assertFalse($this->granted(ConsentMode::GOOGLE, ['cookie' => '0']));
+        $this->assertFalse($this->granted(ConsentMode::GOOGLE, ['cookie' => null]));
+        $this->assertFalse($this->granted(ConsentMode::GOOGLE, ['restriction' => true, 'answered' => true]));
+    }
+
     /** The platform cookie says nothing in the other modes, and the cookie notice says nothing in external mode. */
     public function testEachModeOnlyListensToItsOwnSourceOfConsent(): void
     {
@@ -90,6 +99,7 @@ class ConsentTest extends TestCase
     {
         return [
             'external' => [ConsentMode::EXTERNAL, ConsentMode::EXTERNAL],
+            'google consent mode' => [ConsentMode::GOOGLE, ConsentMode::GOOGLE],
             'always' => [ConsentMode::ALWAYS, ConsentMode::ALWAYS],
             'cookie restriction' => [ConsentMode::COOKIE_RESTRICTION, ConsentMode::COOKIE_RESTRICTION],
             // Values that do not come from the admin form: config:set, app/etc/config.php or an older release

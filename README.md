@@ -243,6 +243,7 @@ The module only tracks a shopper and uses their data for ads if the shopper agre
 |---|---|
 | Magento cookie restriction notice | You use Magento's own cookie notice. Cookie Restriction Mode must be on (General → Web → Default Cookie Settings). If it is off, nobody is asked, so there is no consent. |
 | External consent platform | You use a platform such as Cookiebot, OneTrust or Amasty. It must call `window.IriosMagento.setConsent(true \| false)` when the shopper decides. |
+| Google Consent Mode v2 | Your cookie banner sets Google Consent Mode v2, as most banners do (Google requires it for its own ads). Nothing else to do. |
 | Always | Consent is handled elsewhere. |
 
 **With the cookie restriction notice**, the module picks up the shopper's "Allow Cookies" on the same page, with no
@@ -256,6 +257,13 @@ callback:
 // e.g. in the platform's callback:
 window.IriosMagento.setConsent(true); // or false, if the shopper declined or withdrew advertising / marketing
 ```
+
+**With Google Consent Mode v2**, the module reads the consent commands your banner adds to `dataLayer`. The shopper
+consents when `ad_storage` is `granted` and neither `ad_user_data` nor `ad_personalization` is `denied` (a banner that
+does not set these two is judged by `ad_storage` alone). Until the shopper answers there is no consent. Only the
+shopper's answer (a consent `update`) can withdraw consent: a default of `denied`, which many banners set again on
+every page before they apply the answer they kept, is not a withdrawal. The answer is kept in the `irios_consent`
+cookie, as with an external platform.
 
 `window.IriosMagento` is there from the `<head>` of every page, so the platform can call it as early as it likes. The
 module's own script loads later (deferred); calls made before that are kept and applied when it loads, and the last

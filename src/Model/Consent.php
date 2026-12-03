@@ -14,6 +14,8 @@ use Magento\Framework\Stdlib\CookieManagerInterface;
  * - cookie_restriction: Magento's cookie restriction notice (Stores → Configuration → General → Web → Default Cookie
  *   Settings → Cookie Restriction Mode). If that mode is off, the shopper is never asked: no consent.
  * - external: a consent platform calls window.IriosMagento.setConsent(), which stores the irios_consent cookie.
+ * - google_consent_mode: the store's cookie banner sets Google Consent Mode v2; the storefront JS reads it and stores
+ *   the answer in the irios_consent cookie too.
  * - always: the merchant handles consent elsewhere.
  */
 class Consent
@@ -31,7 +33,8 @@ class Consent
     {
         return match ($this->settings->get($storeId)['consentMode']) {
             ConsentMode::ALWAYS => true,
-            ConsentMode::EXTERNAL => $this->cookies->getCookie(self::COOKIE) === '1',
+            // The browser keeps the answer of the platform or of Google Consent Mode in the irios_consent cookie
+            ConsentMode::EXTERNAL, ConsentMode::GOOGLE => $this->cookies->getCookie(self::COOKIE) === '1',
             default => $this->cookieHelper->isCookieRestrictionModeEnabled()
                 && !$this->cookieHelper->isUserNotAllowSaveCookie(),
         };

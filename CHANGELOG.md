@@ -14,7 +14,8 @@ First release.
   under `Irios_Media::config`), so a role can be given only some of them.
 - Page type (`pageType`) of home, search, category, product, cart, checkout and order success pages.
 - Consent from Magento's cookie restriction notice, from an external consent platform
-  (`window.IriosMagento.setConsent()`) or always. Calls to `setConsent()`, `track()` and `onReady()` made before the
+  (`window.IriosMagento.setConsent()`), from Google Consent Mode v2 (read from `dataLayer`: `ad_storage` granted, and
+  neither `ad_user_data` nor `ad_personalization` denied) or always. Calls to `setConsent()`, `track()` and `onReady()` made before the
   module's script loads are kept by a small inline queue and applied when it loads. Private content section `irios`
   with consent and the uids of the logged-in customer.
 - IRIOS Media tracker loaded only with consent; the IRIOS Media domain added to the Content Security Policy.

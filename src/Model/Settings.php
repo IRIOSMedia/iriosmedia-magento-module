@@ -57,7 +57,7 @@ class Settings
             'configured' => $flag('general/enabled') && $jsDomain !== '' && $iriosStore !== null,
             'jsDomain' => $jsDomain,
             'storeId' => $iriosStore,
-            'consentMode' => in_array($consent, [ConsentMode::EXTERNAL, ConsentMode::ALWAYS], true) ? $consent : ConsentMode::COOKIE_RESTRICTION,
+            'consentMode' => in_array($consent, [ConsentMode::EXTERNAL, ConsentMode::GOOGLE, ConsentMode::ALWAYS], true) ? $consent : ConsentMode::COOKIE_RESTRICTION,
             'sponsoredUnits' => $flag('sponsored/enabled') ? Validator::sponsoredUnits($slots) : [],
             'sponsoredLabel' => trim((string) $value('sponsored/label')),
             'display' => $flag('display/enabled') ? $display : [],

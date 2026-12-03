@@ -1181,6 +1181,83 @@
     }, 1e3);
   }
   var watch;
+  var gcm = { layer: null, read: 0, defaults: {}, updates: {}, updated: false };
+  var SIGNALS = ["ad_storage", "ad_user_data", "ad_personalization"];
+  function consentCommand(entry) {
+    if (!entry || typeof entry !== "object" || entry[0] !== "consent") {
+      return null;
+    }
+    var type = entry[1];
+    var params = entry[2];
+    return (type === "default" || type === "update") && params && typeof params === "object" ? [type, params] : null;
+  }
+  function readConsentMode() {
+    var layer = window.dataLayer;
+    if (!Array.isArray(layer)) {
+      return;
+    }
+    if (layer !== gcm.layer) {
+      gcm.layer = layer;
+      gcm.read = 0;
+    }
+    for (; gcm.read < layer.length; gcm.read++) {
+      var command = consentCommand(layer[gcm.read]);
+      if (!command) {
+        continue;
+      }
+      SIGNALS.forEach(function(signal) {
+        var value = command[1][signal];
+        if (value !== "granted" && value !== "denied") {
+          return;
+        }
+        if (command[0] === "update") {
+          gcm.updates[signal] = value;
+          gcm.updated = true;
+        } else if (gcm.defaults[signal] !== "denied") {
+          gcm.defaults[signal] = value;
+        }
+      });
+    }
+  }
+  function consentModeAnswer() {
+    var merged = {};
+    SIGNALS.forEach(function(signal) {
+      merged[signal] = gcm.updates[signal] || gcm.defaults[signal];
+    });
+    if (!merged.ad_storage) {
+      return null;
+    }
+    return merged.ad_storage === "granted" && merged.ad_user_data !== "denied" && merged.ad_personalization !== "denied";
+  }
+  function storedConsent() {
+    var match = new RegExp("(?:^|;\\s*)" + cfg.consentCookie + "=([^;]*)").exec(document.cookie);
+    return match ? match[1] : null;
+  }
+  function applyConsentMode() {
+    if (cfg.consentMode !== "google_consent_mode") {
+      return false;
+    }
+    readConsentMode();
+    var answer = consentModeAnswer();
+    var stored2 = storedConsent();
+    if (answer === null || !gcm.updated && (answer === false || stored2 === "1" || stored2 === "0")) {
+      return false;
+    }
+    var value = answer ? "1" : "0";
+    if (stored2 === value) {
+      return false;
+    }
+    var secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = cfg.consentCookie + "=" + value + "; Max-Age=31536000; path=/; SameSite=Lax" + secure;
+    return true;
+  }
+  if (cfg && cfg.consentMode === "google_consent_mode") {
+    window.setInterval(function() {
+      if (applyConsentMode()) {
+        refresh();
+      }
+    }, 1e3);
+  }
 
   // src/view/frontend/web/js/src/live-search.mjs
   var live = { ads: {}, typedInput: null, timer: null, prefetch: null };
@@ -1367,7 +1444,12 @@
   // src/view/frontend/web/js/src/index.mjs
   if (shouldRun()) {
     early = earlyCalls();
-    state.earlyContext = early.some(function(call) {
+    changed = false;
+    try {
+      changed = applyConsentMode();
+    } catch (e) {
+    }
+    state.earlyContext = changed || early.some(function(call) {
       return call && call[0] === "setConsent";
     }) ? null : earlyContext();
     window.IriosMagento = {
@@ -1421,5 +1503,6 @@
     refresh();
   }
   var early;
+  var changed;
   var sponsored;
 })();

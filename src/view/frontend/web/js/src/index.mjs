@@ -23,7 +23,7 @@
  */
 import { cfg, readyCallbacks, setApi, shouldRun, state } from './config.mjs';
 import { refresh, safe } from './context.mjs';
-import { earlyCalls, earlyContext, setConsent, storeConsent } from './consent.mjs';
+import { applyConsentMode, earlyCalls, earlyContext, setConsent, storeConsent } from './consent.mjs';
 import { track } from './events.mjs';
 import { loadLoader } from './scripts.mjs';
 import { adUser, sessionId } from './session.mjs';
@@ -35,9 +35,16 @@ import './push.mjs';
 if ( shouldRun() ) {
 	// setConsent(), track() and onReady() called before this script loaded (a consent platform in the <head>)
 	var early = earlyCalls();
-	// The consent request started in the <head>, unless a consent platform answered in the meantime: then the
-	// store is asked again, after that answer is stored
-	state.earlyContext = early.some( function ( call ) { return call && call[ 0 ] === 'setConsent'; } ) ? null : earlyContext();
+	// Google Consent Mode: the banner's answer, read before the consent of the store is asked
+	var changed = false;
+	try {
+		changed = applyConsentMode();
+	} catch ( e ) {
+		// never break the store
+	}
+	// The consent request started in the <head>, unless a consent platform (or Google Consent Mode) answered in the
+	// meantime: then the store is asked again, after that answer is stored
+	state.earlyContext = changed || early.some( function ( call ) { return call && call[ 0 ] === 'setConsent'; } ) ? null : earlyContext();
 	window.IriosMagento = {
 		setConsent: setConsent,
 		/** Sends a custom event ({id, value} or {id, products}); only with consent */
