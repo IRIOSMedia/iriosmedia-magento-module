@@ -12,7 +12,8 @@ use Magento\Framework\App\ResourceConnection;
  *
  * - yes when the private content section `irios` is built with consent for the logged-in customer;
  * - no when the customer withdraws consent (Revocations);
- * - the answer of each order they place, at checkout.
+ * - the answer of each order they place, at checkout. An order without consent after a "yes" is a withdrawal: the
+ *   customer was sent to IRIOS Media and is erased there (OrderSaved, Revocations).
  *
  * A customer without a row counts with the consent of their most recent order. Only a change is written.
  */
@@ -38,6 +39,47 @@ class CustomerConsent
                 ->where('customer_id = ?', $customerId)
         );
         return $value === false || $value === null ? null : (bool) $value;
+    }
+
+    /**
+     * Whether the customer counts as consenting: their last answer is yes or, with none yet, their most recent order
+     * was placed with consent. The same rule as the customers of the sync API (Feed::customers), so it says whether
+     * they are sent to IRIOS Media. $exceptOrderId: an order being placed, which does not count yet.
+     */
+    public function given(int $customerId, ?int $exceptOrderId = null): bool
+    {
+        $answer = $this->answer($customerId);
+        if ($answer !== null) {
+            return $answer;
+        }
+        $connection = $this->resource->getConnection();
+        $select = $connection->select()
+            ->from(['o' => $this->resource->getTableName('sales_order')], [])
+            ->join(
+                ['io' => $this->resource->getTableName(OrderAttribution::TABLE)],
+                'io.order_id = o.entity_id',
+                ['irios_consent']
+            )
+            ->where('o.customer_id = ?', $customerId)
+            ->order(['o.created_at DESC', 'o.entity_id DESC'])
+            ->limit(1);
+        if ($exceptOrderId !== null) {
+            $select->where('o.entity_id <> ?', $exceptOrderId);
+        }
+        $consent = $connection->fetchOne($select);
+        return $consent !== false && $consent !== null && (bool) $consent;
+    }
+
+    /** Whether the customer's last answer is a "no" given by withdrawing consent (not by an order without consent). */
+    public function withdrawn(int $customerId): bool
+    {
+        $connection = $this->resource->getConnection();
+        $row = $connection->fetchRow(
+            $connection->select()
+                ->from($this->resource->getTableName(self::TABLE), ['consent', 'source'])
+                ->where('customer_id = ?', $customerId)
+        );
+        return is_array($row) && !(bool) $row['consent'] && $row['source'] === self::SOURCE_REVOCATION;
     }
 
     /** Keeps the customer's answer; nothing is written when it is the one already kept. */

@@ -37,12 +37,16 @@ class RevocationsTest extends TestCase
     /** @var ?bool The customer's last answer */
     private ?bool $answer = null;
 
+    /** @var ?string Where the customer's last answer came from (CustomerConsent::SOURCE_*) */
+    private ?string $source = null;
+
     protected function setUp(): void
     {
         $this->table = [];
         $this->answers = [];
         $this->lookups = [];
         $this->answer = null;
+        $this->source = null;
     }
 
     /** Revocations over an in-memory irios_media_revocation table. */
@@ -106,8 +110,14 @@ class RevocationsTest extends TestCase
         $customerConsent->method('answer')->willReturnCallback(fn () => $this->answer);
         $customerConsent->method('remember')->willReturnCallback(function (int $id, bool $consent, string $source) {
             $this->answers[] = [$id, $consent, $source];
-            $this->answer = $consent;
+            if ($this->answer !== $consent) {
+                $this->answer = $consent;
+                $this->source = $source;
+            }
         });
+        $customerConsent->method('withdrawn')->willReturnCallback(
+            fn () => $this->answer === false && $this->source === CustomerConsent::SOURCE_REVOCATION
+        );
         $date = $this->createMock(DateTime::class);
         $date->method('gmtTimestamp')->willReturnCallback(fn () => $this->now);
         return new Revocations($resource, $customerConsent, $date);
@@ -169,6 +179,63 @@ class RevocationsTest extends TestCase
         $this->assertFalse($revocations->record(1, 7, self::UIDS, null));
 
         $this->assertCount(2, $this->table);
+    }
+
+    /**
+     * Another tab that still had the old consent learns of the "no" after the first one cleared the irs1P cookie: the
+     * same withdrawal comes without a browser id. The customer is not recorded again: IRIOS Media would be asked to
+     * erase them twice.
+     */
+    public function testARepeatFromAnotherTabWithoutTheBrowserIdIsNotRecordedAgain(): void
+    {
+        $revocations = $this->revocations();
+        $this->answer = true;
+        $this->assertTrue($revocations->record(1, 7, self::UIDS, self::UID));
+        $this->now += self::DAY;
+
+        $this->assertFalse($revocations->record(1, 7, self::UIDS, null));
+
+        $this->assertCount(1, $this->table);
+        $this->assertSame($this->at($this->now), $this->table[1]['last_requested_at'], 'the row is refreshed');
+    }
+
+    /** Once the row is purged, a repeat without a browser id still has nothing new to erase. */
+    public function testARepeatWithoutTheBrowserIdAfterThePurgeIsNotRecordedEither(): void
+    {
+        $revocations = $this->revocations();
+        $this->answer = true;
+        $revocations->record(1, 7, self::UIDS, self::UID);
+        $this->now += 100 * self::DAY;
+        $revocations->purge();
+
+        $this->assertFalse($revocations->record(1, 7, self::UIDS, null));
+        $this->assertSame([], $this->table);
+    }
+
+    /** A browser id the customer's withdrawal did not have is new: only that browser is recorded. */
+    public function testAfterAWithdrawalANewBrowserIdIsRecordedWithoutTheCustomersUids(): void
+    {
+        $revocations = $this->revocations();
+        $this->answer = true;
+        $revocations->record(1, 7, self::UIDS, null);
+
+        $this->assertTrue($revocations->record(1, 7, self::UIDS, 'other'));
+
+        $this->assertSame(
+            ['store_id' => 1, 'customer_id' => 7, 'crm' => null, 'email_sha256' => null, 'phone_sha256' => null,
+                'browser_id' => 'other', 'last_requested_at' => $this->at($this->now)],
+            $this->table[2]
+        );
+    }
+
+    /** A "no" given by an order without consent was never a withdrawal: a withdrawal after it is recorded. */
+    public function testAWithdrawalAfterANoFromAnOrderIsRecorded(): void
+    {
+        $this->answer = false;
+        $this->source = CustomerConsent::SOURCE_ORDER;
+
+        $this->assertTrue($this->revocations()->record(1, 7, self::UIDS, null));
+        $this->assertSame('7', $this->table[1]['crm']);
     }
 
     /** A repeat refreshes the row's last request, never its revocation date: the sync service does not read it twice. */

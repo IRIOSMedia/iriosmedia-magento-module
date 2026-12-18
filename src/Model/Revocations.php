@@ -12,7 +12,9 @@ use Magento\Framework\Stdlib\DateTime\DateTime;
  * or a phone in the clear.
  *
  * A withdrawal of a logged-in customer also makes "no" their last answer (CustomerConsent). The same withdrawal sent
- * again, with no consent given in between, is recorded once.
+ * again, with no consent given in between, is recorded once. For a customer who already withdrew, that holds whatever
+ * the browser: another tab that still had the old consent sends it again without a browser id (the first one cleared
+ * the irs1P cookie), and only a browser id not recorded yet is new.
  *
  * The table is a mailbox for the sync service, which reads it every few minutes, not an archive: a daily cron job
  * deletes the rows older than 90 days (purge). A row's age counts from the last time the storefront sent that
@@ -44,16 +46,26 @@ class Revocations
             return false; // nobody to erase
         }
         $answeredNo = $customerId !== null && $this->customerConsent->answer($customerId) === false;
+        // The customer's erasure was already asked for when they withdrew: saying no again asks for nothing new about
+        // them. It happens when another tab that still had the old consent learns of the "no": its request has no
+        // browser id any more, the first one cleared the cookie
+        $customerErased = $customerId !== null && $this->customerConsent->withdrawn($customerId);
         if ($customerId !== null) {
             $this->customerConsent->remember($customerId, false, CustomerConsent::SOURCE_REVOCATION);
         }
         // A new consent gives a new browser id (the old cookie is cleared) and makes the customer's answer "yes" again
         if ($customerId === null || $answeredNo) {
-            $recorded = $this->recorded($storeId, $customerId, $browserId);
+            $recorded = $this->recorded($storeId, $customerId, $browserId, $customerErased && $browserId === null);
             if ($recorded !== null) {
                 $this->refresh($recorded);
                 return false;
             }
+        }
+        if ($customerErased) {
+            if ($browserId === null) {
+                return false; // nothing left to erase
+            }
+            $uids = []; // only the browser: a cookie set after the customer's withdrawal
         }
         $this->resource->getConnection()->insert($this->resource->getTableName(self::TABLE), [
             'store_id' => $storeId,
@@ -81,8 +93,8 @@ class Revocations
         );
     }
 
-    /** The ID of the same withdrawal already recorded, or null. */
-    private function recorded(int $storeId, ?int $customerId, ?string $browserId): ?int
+    /** The ID of the same withdrawal already recorded (anyBrowser: the customer's, whatever its browser), or null. */
+    private function recorded(int $storeId, ?int $customerId, ?string $browserId, bool $anyBrowser = false): ?int
     {
         $connection = $this->resource->getConnection();
         $select = $connection->select()
@@ -91,7 +103,9 @@ class Revocations
             ->order('revocation_id DESC')
             ->limit(1);
         $customerId === null ? $select->where('customer_id IS NULL') : $select->where('customer_id = ?', $customerId);
-        $browserId === null ? $select->where('browser_id IS NULL') : $select->where('browser_id = ?', $browserId);
+        if (!$anyBrowser) {
+            $browserId === null ? $select->where('browser_id IS NULL') : $select->where('browser_id = ?', $browserId);
+        }
         $id = $connection->fetchOne($select);
         return $id === false || $id === null ? null : (int) $id;
     }

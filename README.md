@@ -289,7 +289,9 @@ consent), the module:
 The IRIOS Media sync service reads these withdrawals (`GET irios-media/v1/revocations`, see
 [Purchases and customers](#purchases-and-customers-irios-media-sync-service)) and erases the shopper in IRIOS Media.
 The store reads the IRIOS browser ID from the shopper's own cookie, and records a withdrawal only when the store no
-longer has their consent. The same withdrawal is recorded once.
+longer has their consent. The same withdrawal is recorded once. That includes a withdrawal sent again by another tab
+of the store that was still open with the old consent: by then the first tab has removed the IRIOS cookie, so it
+comes without a browser ID, and a customer who already withdrew has nothing new to erase.
 
 **How long withdrawals are kept.** The table is only a mailbox: the sync service reads it every few minutes, so
 nothing needs a withdrawal for long. Once a day, the cron job `irios_media_purge_revocations` deletes the
@@ -300,6 +302,14 @@ does not see these attempts: the date it reads (`revoked_at`) never changes.
 
 For a logged-in customer, the withdrawal is also their latest answer: they are no longer sent as a customer until
 they give consent again.
+
+**Buying without consent after a "yes".** A registered customer who had given consent and then places an order
+without it withdraws it too. For example, they accepted the cookies on their laptop and later buy from their phone,
+where they never accepted them. Their order is sent without identifiers, and the store records a withdrawal of that
+customer (their hashed identifiers, with no browser ID), so IRIOS Media erases them. A customer counts as having
+given consent by the same rule as the customers list of the sync API: their latest answer is yes or, if they have
+none yet, their most recent order was placed with consent. A customer who had not given consent is not withdrawn:
+the order without consent is only their new answer.
 
 ## Page type
 
@@ -603,8 +613,9 @@ Lists are ordered by update time (`revoked_at` for withdrawals) and paginated wi
 response in a one-element list: `[{"data": [...], "next_cursor": "..."}]`.
 
 A customer's latest answer is the most recent of these: consent given on the storefront while logged in, consent
-withdrawn, or the answer at the checkout of each order. For a customer with none of these yet, the consent of their
-most recent order counts. The module keeps it in its own table, `irios_media_customer`.
+withdrawn, or the answer at the checkout of each order (an order without consent after a "yes" is a withdrawal, see
+[Consent withdrawn](#consent-withdrawn)). For a customer with none of these yet, the consent of their most recent
+order counts. The module keeps it in its own table, `irios_media_customer`.
 
 A customer does not need to buy anything to be sent. For example, a shopper registers, accepts the IRIOS cookies
 while logged in, and leaves without buying: the next time the sync service asks for the customers changed since its

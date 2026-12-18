@@ -38,10 +38,13 @@ First release.
 - The IRIOS browser ID and the consent of each order placed from the checkout, in the module's own table
   `irios_media_order`.
 - Each registered customer's latest answer about consent, in the module's own table `irios_media_customer`: given on
-  the storefront while logged in, withdrawn, or at the checkout of each order.
+  the storefront while logged in, withdrawn, or at the checkout of each order. A customer who had said yes and then
+  buys without consent, for example from another browser where they never accepted the cookies, withdraws it: the
+  store records a withdrawal of that customer, so IRIOS Media erases them.
 - Consent withdrawals: the storefront posts the withdrawal to the store (`irios/consent/revoke`) before it clears the
   IRIOS cookies, and the store records it in its own table `irios_media_revocation` (the IRIOS browser ID and, for a
-  logged-in customer, their hashed identifiers), once per withdrawal. A daily cron job,
+  logged-in customer, their hashed identifiers), once per withdrawal, also when another open tab sends it again
+  after the first one removed the IRIOS cookie. A daily cron job,
   `irios_media_purge_revocations`, deletes the withdrawals the storefront has not sent for 90 days.
 - REST API for the IRIOS Media sync service (ACL resource `Irios_Media::feed`, no access to Sales or Customers
   needed), with the identifiers already hashed in the store. The API is versioned (`irios-media/v1`), so that a
