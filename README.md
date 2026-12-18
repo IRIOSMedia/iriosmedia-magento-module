@@ -265,6 +265,11 @@ shopper's answer (a consent `update`) can withdraw consent: a default of `denied
 every page before they apply the answer they kept, is not a withdrawal. The answer is kept in the `irios_consent`
 cookie, as with an external platform.
 
+The cookie is shared by every tab of the browser. A page stores an answer only when the banner gives a new one, and
+when the shopper answers in another tab, the pages already open follow that answer. For example, a shopper has the
+store open in two tabs and rejects the cookies in the second one: the first tab stops tracking too, instead of putting
+back its older "yes".
+
 `window.IriosMagento` is there from the `<head>` of every page, so the platform can call it as early as it likes. The
 module's own script loads later (deferred); calls made before that are kept and applied when it loads, and the last
 answer counts.

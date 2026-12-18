@@ -18,6 +18,9 @@ First release.
   neither `ad_user_data` nor `ad_personalization` denied) or always. Calls to `setConsent()`, `track()` and `onReady()` made before the
   module's script loads are kept by a small inline queue and applied when it loads. Private content section `irios`
   with consent and the uids of the logged-in customer.
+- With Google Consent Mode v2, a page stores the shopper's answer only when the banner gives a new one, and follows the
+  answer another tab of the same browser stored. So two open tabs with different answers never undo each other
+  (giving and withdrawing consent again and again, and asking IRIOS Media to erase the shopper each time).
 - IRIOS Media tracker loaded only with consent; the IRIOS Media domain added to the Content Security Policy.
 - Shopper events: page, category, search, product and variant views, cart changes (wherever they happen), cart view
   and checkout; uids of logged-in customers (customer ID, and the SHA-256 of the email and of the phone). An email is

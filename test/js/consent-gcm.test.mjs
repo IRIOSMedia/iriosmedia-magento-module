@@ -75,6 +75,32 @@ describe("Google Consent Mode v2", () => {
     expect(document.cookie).not.toContain("irs1P");
   });
 
+  it("an answer another tab stored is never overwritten with this page's older one: this page follows it", async () => {
+    delete window.dataLayer;
+    let consent = true;
+    const page = storefront({
+      config: mode,
+      context: () => ({ consent, uids: [] }),
+      before: () => gtag(window, "consent", "update", { ad_storage: "granted", ad_user_data: "granted", ad_personalization: "granted" }),
+    });
+    await settle(1100);
+    expect(document.cookie).toContain("irios_consent=1");
+    expect(window.IriosMagento._internal.state.consent).toBe(true);
+    const asked = page.requests.length;
+
+    // Another tab of the same browser: the shopper rejected there (the cookie is shared)
+    consent = false;
+    document.cookie = "irios_consent=0; path=/";
+    await settle(2100);
+
+    expect(document.cookie).toContain("irios_consent=0");
+    expect(page.requests).toHaveLength(asked + 1);
+    expect(window.IriosMagento._internal.state.consent).toBe(false);
+    await settle(1100);
+    expect(document.cookie).toContain("irios_consent=0");
+    expect(page.requests).toHaveLength(asked + 1);
+  });
+
   it("a default that grants (a store outside the EU) is a yes when there is no answer yet; a regional deny wins", async () => {
     delete window.dataLayer;
     storefront({ config: mode, before: () => gtag(window, "consent", "default", { ad_storage: "granted" }) });
